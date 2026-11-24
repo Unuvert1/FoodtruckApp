@@ -30,6 +30,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
   { href: "/dashboard/settings/payments", label: "Payments", group: "business", ownerOnly: true },
   { href: "/dashboard/settings/notifications", label: "Notifications", group: "business", ownerOnly: true },
   { href: "/dashboard/settings/team", label: "Team", group: "business", ownerOnly: true },
+  { href: "/dashboard/settings/activity", label: "Activity", group: "business", ownerOnly: true },
   { href: "/dashboard/settings/account", label: "Your account", group: "you" },
 ];
 

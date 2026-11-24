@@ -11,7 +11,7 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { DEV_AUTH_BYPASS, getUserId } from "@/lib/dev-auth";
 import { Prisma } from "@/lib/generated/prisma/client";
-import type { MembershipRole, OrderStatus, ServiceStatus } from "@/lib/generated/prisma/enums";
+import type { ActivityAction, MembershipRole, OrderStatus, ServiceStatus } from "@/lib/generated/prisma/enums";
 import { inviteState, type InviteState } from "@/lib/invites";
 import { ACTIVE_STATUSES, AUTO_COMPLETE_AFTER_MINUTES } from "@/lib/orders/status";
 import type {
@@ -30,6 +30,7 @@ import type {
   Service,
   SetupProgress,
   TeamMember,
+  ActivityEntry,
   Insights,
   InsightsRange,
   PrepList,
@@ -260,6 +261,8 @@ export const getTruckFromRequest = cache(async (slug: string): Promise<Truck | n
 
 export type TruckAccess = {
   userId: string;
+  /** The member's address, as captured when they joined. May be null. */
+  email: string | null;
   role: MembershipRole;
   truck: Truck;
   notificationEmail: string | null;
@@ -293,6 +296,9 @@ export const requireTruckAccess = cache(async (): Promise<TruckAccess> => {
   return {
     userId,
     role: membership.role,
+    // Captured when they joined. The activity log snapshots it onto each row,
+    // so a member who later leaves still reads as a person.
+    email: membership.email,
     truck: toTruck(membership.truck),
     notificationEmail: membership.truck.notificationEmail,
   };
@@ -1109,7 +1115,7 @@ export async function cancelOrder(
 export async function recordStripeRefund(paymentIntentId: string, amountRefundedCents: number): Promise<boolean> {
   const order = await prisma.order.findUnique({
     where: { stripePaymentIntentId: paymentIntentId },
-    select: { id: true, refundedCents: true },
+    select: { id: true, truckId: true, orderNumber: true, refundedCents: true, stripeRefundedCents: true },
   });
   if (!order) return false;
 
@@ -1120,6 +1126,21 @@ export async function recordStripeRefund(paymentIntentId: string, amountRefunded
       refundedCents: Math.max(order.refundedCents, amountRefundedCents),
     },
   });
+
+  // Logged only when the figure actually moved, so Stripe replaying an event
+  // does not fill the log with the same line. No human did this one, and the
+  // log says so rather than attributing it to whoever happened to be signed in.
+  if (amountRefundedCents !== order.stripeRefundedCents) {
+    await recordActivity({
+      truckId: order.truckId,
+      actorId: "stripe",
+      action: "REFUND_EXTERNAL",
+      subject: order.orderNumber,
+      amountCents: amountRefundedCents - order.stripeRefundedCents,
+      detail: "Refunded from the Stripe dashboard, not from this app.",
+      orderId: order.id,
+    });
+  }
   return true;
 }
 
@@ -1150,6 +1171,61 @@ export async function sweepAbandonedCheckouts(
     if (await cancelUnpaidOrder(order.truckId, order.id)) released++;
   }
   return released;
+}
+
+/**
+ * Writes one line to the activity log.
+ *
+ * Never throws out to the caller: an action that already happened must not be
+ * reported as failed because the record of it could not be written. A missing
+ * line is bad; a cancelled order that claims it did not cancel is worse.
+ */
+export async function recordActivity(input: {
+  truckId: string;
+  actorId: string;
+  actorEmail?: string | null;
+  action: ActivityAction;
+  subject: string;
+  amountCents?: number | null;
+  detail?: string;
+  orderId?: string | null;
+}): Promise<void> {
+  try {
+    await prisma.activityEvent.create({
+      data: {
+        truckId: input.truckId,
+        actorId: input.actorId,
+        actorEmail: input.actorEmail ?? null,
+        action: input.action,
+        subject: input.subject,
+        amountCents: input.amountCents ?? null,
+        detail: input.detail ?? "",
+        orderId: input.orderId ?? null,
+      },
+    });
+  } catch (error) {
+    console.error("[activity] could not record", input.action, error);
+  }
+}
+
+/** The log, newest first. Read-only: nothing in the app edits or deletes a row. */
+export async function getActivity(truckId: string, take = 100): Promise<ActivityEntry[]> {
+  const rows = await prisma.activityEvent.findMany({
+    where: { truckId },
+    orderBy: { createdAt: "desc" },
+    take,
+  });
+  return rows.map((r) => ({
+    id: r.id,
+    actorId: r.actorId,
+    actorEmail: r.actorEmail,
+    action: r.action,
+    subject: r.subject,
+    amountCents: r.amountCents,
+    detail: r.detail,
+    orderId: r.orderId,
+    createdAt: r.createdAt.toISOString(),
+  }));
 }
 
 /**

@@ -18,7 +18,9 @@ import {
   isSlugTaken,
   isUniqueViolation,
   addStarterMenu,
+  getOrderDetail,
   joinDemoTruck,
+  recordActivity,
   requireTruckAccess,
   setItemArchived,
   setItemAvailability,
@@ -62,9 +64,11 @@ export async function advanceOrder(input: z.input<typeof advanceSchema>): Promis
 }
 
 export async function cancelOrderAction(orderId: string): Promise<ActionResult> {
-  const { truck } = await requireTruckAccess();
+  const { truck, userId, email } = await requireTruckAccess();
   if (!id.safeParse(orderId).success) return fail("That order can't be cancelled.");
 
+  // Read before cancelling: the number is what a human recognises in a log.
+  const orderNumber = (await getOrderDetail(truck.id, orderId))?.orderNumber ?? null;
   const { cancelled, refundCents } = await cancelOrder(truck.id, orderId);
   if (!cancelled) {
     refresh(truck.slug);
@@ -79,6 +83,43 @@ export async function cancelOrderAction(orderId: string): Promise<ActionResult> 
     cents: refundCents,
     key: `cancel:${orderId}`,
   });
+
+  // Who cancelled it, and what happened to the money. Staff can do both.
+  await recordActivity({
+    truckId: truck.id,
+    actorId: userId,
+    actorEmail: email,
+    action: "ORDER_CANCELLED",
+    subject: orderNumber ?? "an order",
+    amountCents: refundCents,
+    detail: refundNotice(outcome),
+    orderId,
+  });
+  // Money that moved gets its own line, so the log answers "what left the
+  // account" without anyone reading prose.
+  if (outcome.kind === "refunded") {
+    await recordActivity({
+      truckId: truck.id,
+      actorId: userId,
+      actorEmail: email,
+      action: "REFUND_SENT",
+      subject: orderNumber ?? "an order",
+      amountCents: outcome.cents,
+      orderId,
+    });
+  }
+  if (outcome.kind === "failed") {
+    await recordActivity({
+      truckId: truck.id,
+      actorId: userId,
+      actorEmail: email,
+      action: "REFUND_FAILED",
+      subject: orderNumber ?? "an order",
+      amountCents: refundCents,
+      detail: outcome.message,
+      orderId,
+    });
+  }
 
   refresh(truck.slug);
   // The order is cancelled either way. A refund that did not go through is

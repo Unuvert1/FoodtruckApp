@@ -161,6 +161,25 @@ export type PrepList = {
   }[];
 };
 
+/** One line of the activity log, as a screen reads it. */
+export type ActivityEntry = {
+  id: string;
+  actorId: string;
+  actorEmail: string | null;
+  action:
+    | "ORDER_CANCELLED"
+    | "LINE_VOIDED"
+    | "STOP_CANCELLED"
+    | "REFUND_SENT"
+    | "REFUND_FAILED"
+    | "REFUND_EXTERNAL";
+  subject: string;
+  amountCents: number | null;
+  detail: string;
+  orderId: string | null;
+  createdAt: string;
+};
+
 export type OrderStatus =
   | "PENDING_PAYMENT"
   | "PAID"
