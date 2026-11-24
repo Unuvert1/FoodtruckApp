@@ -25,10 +25,13 @@ import {
   userHasTruck,
 } from "@/lib/tenant";
 import { NEXT_STATUS } from "@/lib/orders/status";
+import { refundNotice, refundThroughStripe } from "@/lib/orders/refund";
 import { parseDollarsToCents } from "@/lib/money";
 import { slugSchema } from "@/lib/slug";
 
-export type ActionResult = { ok: true } | { ok: false; error: string };
+/** `notice` is for something the vendor should know that is not a failure —
+ * a refund that could not be sent, say, on an order that did cancel. */
+export type ActionResult = { ok: true; notice?: string } | { ok: false; error: string };
 
 const id = z.string().min(1).max(50);
 const fail = (error: string): ActionResult => ({ ok: false, error });
@@ -61,10 +64,25 @@ export async function cancelOrderAction(orderId: string): Promise<ActionResult> 
   const { truck } = await requireTruckAccess();
   if (!id.safeParse(orderId).success) return fail("That order can't be cancelled.");
 
-  // TODO(Stream C): refund the payment through Stripe as part of cancelling.
-  const cancelled = await cancelOrder(truck.id, orderId);
+  const { cancelled, refundCents } = await cancelOrder(truck.id, orderId);
+  if (!cancelled) {
+    refresh(truck.slug);
+    return fail("This order can't be cancelled anymore.");
+  }
+
+  // Outside the transaction above, and keyed on the order, so cancelling twice
+  // (two tabs, a retry) sends the money back once.
+  const outcome = await refundThroughStripe({
+    truckId: truck.id,
+    orderId,
+    cents: refundCents,
+    key: `cancel:${orderId}`,
+  });
+
   refresh(truck.slug);
-  return cancelled ? { ok: true } : fail("This order can't be cancelled anymore.");
+  // The order is cancelled either way. A refund that did not go through is
+  // something the vendor needs told, not a reason to pretend the cancel failed.
+  return { ok: true, notice: refundNotice(outcome) || undefined };
 }
 
 // ─── Stock & menu ──────────────────────────────────────────────────────────

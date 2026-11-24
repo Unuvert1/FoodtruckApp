@@ -354,7 +354,8 @@ model Order {
   pickedUpAt              DateTime?
   acceptedAt              DateTime? // set when the vendor taps Accept (PAID → PREPARING)
   autoCompletedAt         DateTime? // set by the 30-minute READY sweep, not by a human tap
-  refundedCents           Int         @default(0) // sum of voided line items; no money has moved yet
+  refundedCents           Int         @default(0) // total credited to the customer (sum of voided lines, or the whole order on a cancel)
+  stripeRefundedCents     Int         @default(0) // of that, how much Stripe actually sent back. The difference is owed in cash at the window.
   source                  OrderSource @default(WEB)
   tender                  TenderType? // counter sales only: how it was paid
   updatedAt               DateTime    @updatedAt

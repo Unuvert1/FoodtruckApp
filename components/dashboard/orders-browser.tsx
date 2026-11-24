@@ -9,7 +9,7 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Search, X } from "lucide-react";
+import { Download, Search, X } from "lucide-react";
 import { formatCents } from "@/lib/money";
 import { STATUS_LABEL } from "@/lib/orders/status";
 import { formatDayParts, formatTime } from "@/lib/time";
@@ -130,10 +130,24 @@ export function OrdersBrowser({ orders, total, page, perPage, timeZone, query, f
         )}
       </div>
 
-      <p aria-live="polite" className="mt-5 text-sm text-muted-foreground">
-        {total === 0 ? "No orders" : `${total} ${total === 1 ? "order" : "orders"}`}
-        {filtered && total > 0 && " matching"}
-      </p>
+      <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
+        <p aria-live="polite" className="text-sm text-muted-foreground">
+          {total === 0 ? "No orders" : `${total} ${total === 1 ? "order" : "orders"}`}
+          {filtered && total > 0 && " matching"}
+        </p>
+
+        {total > 0 && (
+          // A plain link, not a fetch: the browser downloads it, and whatever
+          // is filtered on screen is what the file contains.
+          <a
+            href={`/api/dashboard/orders/export?${params.toString()}`}
+            className="inline-flex h-10 items-center gap-1.5 rounded-full border border-input px-4 text-sm font-medium outline-none hover:bg-muted focus-visible:ring-4 focus-visible:ring-ring/40"
+          >
+            <Download aria-hidden className="size-4" />
+            Export CSV
+          </a>
+        )}
+      </div>
 
       {orders.length === 0 ? (
         <p className="mt-3 rounded-2xl bg-surface/60 px-4 py-10 text-center text-sm text-muted-foreground">

@@ -115,6 +115,30 @@ export type TodaysNumbers = {
   busiestSlot: { startsAt: Date; count: number } | null;
 };
 
+/** The window an Insights page is reporting on. */
+export type InsightsRange = 7 | 14 | 30;
+
+export type Insights = {
+  rangeDays: InsightsRange;
+  /** One entry per local day, oldest first, including days that took nothing. */
+  days: { dayKey: string; netCents: number; orderCount: number }[];
+  totals: {
+    orderCount: number;
+    netCents: number;
+    onlineCents: number;
+    counterCents: number;
+    refundedCents: number;
+    /** Mean order value over the window; 0 when there were no orders. */
+    averageOrderCents: number;
+  };
+  /** Best sellers by quantity over the whole window. */
+  topItems: { name: string; quantity: number; netCents: number }[];
+  /** Orders per hour of the local day, 0-23, only hours that saw one. */
+  byHour: { hour: number; orderCount: number }[];
+  /** The same-length window immediately before, for a comparison. */
+  previous: { orderCount: number; netCents: number };
+};
+
 export type OrderStatus =
   | "PENDING_PAYMENT"
   | "PAID"

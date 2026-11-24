@@ -30,6 +30,8 @@ import type {
   Service,
   SetupProgress,
   TeamMember,
+  Insights,
+  InsightsRange,
   TodaysNumbers,
   Truck,
   TruckSettings,
@@ -37,7 +39,7 @@ import type {
 import type { PricingItem } from "@/lib/pricing";
 import { formatCounterNumber, formatOrderNumber } from "@/lib/orders/order-number";
 import { closesMinutesBeforeOf, opensHoursBeforeOf } from "@/lib/schedule/ordering-window";
-import { zonedDateKey, zonedDayRangeOf } from "@/lib/time";
+import { addDaysToDateKey, toZonedTimeInput, zonedDateKey, zonedDayRangeOf } from "@/lib/time";
 import type { ExistingSlot, SlotPlan, SlotSpec } from "@/lib/schedule/slots";
 
 type Tx = Prisma.TransactionClient;
@@ -453,6 +455,115 @@ export async function getTodaysNumbers(truckId: string, timeZone: string, now: D
 }
 
 /**
+ * The Insights page: one pass over a window of orders, bucketed in the truck's
+ * own timezone.
+ *
+ * Deliberately one query rather than a day-by-day loop -- thirty days would be
+ * thirty round trips, and the bucketing is cheaper in memory than in Postgres
+ * once a timezone is involved. Cancelled and unpaid orders are left out for the
+ * same reason the daily figures leave them out: neither is money.
+ *
+ * Every day in the range appears, including the ones that took nothing. A chart
+ * with the quiet days missing would silently redraw a week as though it were
+ * busier than it was.
+ */
+export async function getInsights(
+  truckId: string,
+  timeZone: string,
+  rangeDays: InsightsRange,
+  now: Date
+): Promise<Insights> {
+  const todayKey = zonedDateKey(now, timeZone);
+  const firstKey = addDaysToDateKey(todayKey, -(rangeDays - 1));
+  const windowStart = zonedDayRangeOf(timeZone, firstKey).startsAt;
+  const windowEnd = zonedDayRangeOf(timeZone, todayKey).endsAt;
+  // The same length again, immediately before, so "up on last week" means
+  // something comparable rather than a different number of days.
+  const previousStart = zonedDayRangeOf(timeZone, addDaysToDateKey(firstKey, -rangeDays)).startsAt;
+
+  const counted: Prisma.OrderWhereInput = {
+    truckId,
+    status: { notIn: ["PENDING_PAYMENT", "CANCELLED"] },
+  };
+
+  const [orders, previousRows] = await Promise.all([
+    prisma.order.findMany({
+      where: { ...counted, placedAt: { gte: windowStart, lt: windowEnd } },
+      select: {
+        placedAt: true,
+        totalCents: true,
+        refundedCents: true,
+        source: true,
+        lineItems: { where: { voidedAt: null }, select: { nameSnapshot: true, quantity: true, lineTotalCents: true } },
+      },
+    }),
+    prisma.order.findMany({
+      where: { ...counted, placedAt: { gte: previousStart, lt: windowStart } },
+      select: { totalCents: true, refundedCents: true },
+    }),
+  ]);
+
+  const perDay = new Map<string, { netCents: number; orderCount: number }>();
+  for (let i = 0; i < rangeDays; i++) {
+    perDay.set(addDaysToDateKey(firstKey, i), { netCents: 0, orderCount: 0 });
+  }
+
+  const perHour = new Map<number, number>();
+  const sold = new Map<string, { quantity: number; netCents: number }>();
+  let netCents = 0;
+  let onlineCents = 0;
+  let counterCents = 0;
+  let refundedCents = 0;
+
+  for (const order of orders) {
+    const net = order.totalCents - order.refundedCents;
+    netCents += net;
+    refundedCents += order.refundedCents;
+    if (order.source === "COUNTER") counterCents += net;
+    else onlineCents += net;
+
+    const day = perDay.get(zonedDateKey(order.placedAt, timeZone));
+    // A day can be missing only if the clock moved between the query and here.
+    if (day) {
+      day.netCents += net;
+      day.orderCount += 1;
+    }
+
+    const hour = Number(toZonedTimeInput(order.placedAt, timeZone).slice(0, 2));
+    perHour.set(hour, (perHour.get(hour) ?? 0) + 1);
+
+    for (const line of order.lineItems) {
+      const entry = sold.get(line.nameSnapshot) ?? { quantity: 0, netCents: 0 };
+      entry.quantity += line.quantity;
+      entry.netCents += line.lineTotalCents;
+      sold.set(line.nameSnapshot, entry);
+    }
+  }
+
+  return {
+    rangeDays,
+    days: [...perDay.entries()].map(([dayKey, v]) => ({ dayKey, ...v })),
+    totals: {
+      orderCount: orders.length,
+      netCents,
+      onlineCents,
+      counterCents,
+      refundedCents,
+      averageOrderCents: orders.length === 0 ? 0 : Math.round(netCents / orders.length),
+    },
+    topItems: [...sold.entries()]
+      .sort((a, b) => b[1].quantity - a[1].quantity || a[0].localeCompare(b[0]))
+      .slice(0, 8)
+      .map(([name, v]) => ({ name, ...v })),
+    byHour: [...perHour.entries()].sort((a, b) => a[0] - b[0]).map(([hour, orderCount]) => ({ hour, orderCount })),
+    previous: {
+      orderCount: previousRows.length,
+      netCents: previousRows.reduce((sum, o) => sum + o.totalCents - o.refundedCents, 0),
+    },
+  };
+}
+
+/**
  * How far a new truck has got. Three things, each of which is checked rather
  * than ticked off by hand, so the list can never disagree with reality — and it
  * stops being rendered at all once they are all true.
@@ -817,7 +928,7 @@ export async function voidOrderLineItem(
   orderId: string,
   lineItemId: string,
   opts: { reason: "SOLD_OUT" | "CUSTOMER_REQUEST" | "MISTAKE"; refund: boolean; now: Date }
-): Promise<"voided" | "already" | "missing"> {
+): Promise<{ outcome: "voided" | "already" | "missing"; cents: number }> {
   return prisma.$transaction(async (tx) => {
     const line = await tx.orderLineItem.findFirst({
       where: {
@@ -827,15 +938,15 @@ export async function voidOrderLineItem(
       },
       select: { lineTotalCents: true, voidedAt: true },
     });
-    if (!line) return "missing";
-    if (line.voidedAt) return "already";
+    if (!line) return { outcome: "missing" as const, cents: 0 };
+    if (line.voidedAt) return { outcome: "already" as const, cents: 0 };
 
     const cents = opts.refund ? line.lineTotalCents : 0; // integer cents, excl. tax
     const { count } = await tx.orderLineItem.updateMany({
       where: { id: lineItemId, orderId, voidedAt: null }, // the gate
       data: { voidedAt: opts.now, voidedReason: opts.reason, voidedCents: cents },
     });
-    if (count !== 1) return "already";
+    if (count !== 1) return { outcome: "already" as const, cents: 0 };
 
     if (cents > 0) {
       await tx.order.updateMany({
@@ -843,10 +954,11 @@ export async function voidOrderLineItem(
         data: { refundedCents: { increment: cents } },
       });
     }
-    // TODO(Stream C): issue the partial Stripe refund for `cents` here, and
-    // apportion tax + platform fee. Until then refundedCents is a record of
-    // what the truck owes, settled at the window.
-    return "voided";
+    // The Stripe refund is the caller's job, deliberately: it must happen
+    // outside this transaction, or a rollback could hide money that has
+    // already left. refundedCents is the credit owed; Order.stripeRefundedCents
+    // records how much of it Stripe actually sent back.
+    return { outcome: "voided" as const, cents };
   });
 }
 
@@ -874,18 +986,21 @@ export async function advanceOrderStatus(
 }
 
 /** Cancel an active order and give its pickup-slot seat back. */
-export async function cancelOrder(truckId: string, orderId: string): Promise<boolean> {
+export async function cancelOrder(
+  truckId: string,
+  orderId: string
+): Promise<{ cancelled: boolean; refundCents: number }> {
   return prisma.$transaction(async (tx) => {
     const order = await tx.order.findFirst({
       where: { id: orderId, truckId, status: { in: ACTIVE_STATUSES } },
-      select: { pickupSlotId: true, status: true },
+      select: { pickupSlotId: true, status: true, totalCents: true, refundedCents: true },
     });
-    if (!order) return false;
+    if (!order) return { cancelled: false, refundCents: 0 };
     const { count } = await tx.order.updateMany({
       where: { id: orderId, truckId, status: order.status },
       data: { status: "CANCELLED" },
     });
-    if (count !== 1) return false;
+    if (count !== 1) return { cancelled: false, refundCents: 0 };
     // A counter sale holds no slot, so there is nothing to give back.
     if (order.pickupSlotId) {
       await tx.pickupSlot.updateMany({
@@ -893,7 +1008,16 @@ export async function cancelOrder(truckId: string, orderId: string): Promise<boo
         data: { bookedCount: { decrement: 1 } },
       });
     }
-    return true;
+    // Cancelling credits whatever has not already been credited by a void.
+    const refundCents = Math.max(0, order.totalCents - order.refundedCents);
+    if (refundCents > 0) {
+      await tx.order.updateMany({
+        where: { id: orderId, truckId },
+        data: { refundedCents: { increment: refundCents } },
+      });
+    }
+    // The Stripe call belongs outside this transaction. See voidOrderLineItem.
+    return { cancelled: true, refundCents };
   });
 }
 
@@ -1285,21 +1409,23 @@ export async function setServiceStatus(
   truckId: string,
   serviceId: string,
   status: "DRAFT" | "PUBLISHED" | "CANCELLED"
-): Promise<{ ok: boolean; cancelledOrders: number }> {
+): Promise<{ ok: boolean; cancelledOrders: number; refunds: { orderId: string; cents: number }[] }> {
   return prisma.$transaction(async (tx) => {
     const { count } = await tx.service.updateMany({
       where: { id: serviceId, truckId, status: { not: "CANCELLED" } },
       data: { status },
     });
-    if (count !== 1) return { ok: false, cancelledOrders: 0 };
-    if (status !== "CANCELLED") return { ok: true, cancelledOrders: 0 };
+    if (count !== 1) return { ok: false, cancelledOrders: 0, refunds: [] };
+    if (status !== "CANCELLED") return { ok: true, cancelledOrders: 0, refunds: [] };
 
-    // TODO(Stream C): refund the paid ones through Stripe.
     const orders = await tx.order.findMany({
       where: { serviceId, truckId, status: { in: ["PENDING_PAYMENT", ...ACTIVE_STATUSES] } },
-      select: { id: true, pickupSlotId: true, status: true },
+      select: { id: true, pickupSlotId: true, status: true, totalCents: true, refundedCents: true },
     });
     let cancelledOrders = 0;
+    // What each cancelled order is owed back. The Stripe calls happen in the
+    // caller, once this transaction has committed.
+    const refunds: { orderId: string; cents: number }[] = [];
     for (const order of orders) {
       const cancelled = await tx.order.updateMany({
         where: { id: order.id, truckId, status: order.status },
@@ -1307,6 +1433,14 @@ export async function setServiceStatus(
       });
       if (cancelled.count !== 1) continue;
       cancelledOrders++;
+      const owed = Math.max(0, order.totalCents - order.refundedCents);
+      if (owed > 0) {
+        await tx.order.updateMany({
+          where: { id: order.id, truckId },
+          data: { refundedCents: { increment: owed } },
+        });
+        refunds.push({ orderId: order.id, cents: owed });
+      }
       if (order.pickupSlotId) {
         await tx.pickupSlot.updateMany({
           where: { id: order.pickupSlotId, bookedCount: { gt: 0 } },
@@ -1314,7 +1448,7 @@ export async function setServiceStatus(
         });
       }
     }
-    return { ok: true, cancelledOrders };
+    return { ok: true, cancelledOrders, refunds };
   });
 }
 
