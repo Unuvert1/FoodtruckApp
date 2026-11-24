@@ -111,6 +111,8 @@ export type TodaysNumbers = {
   counterCents: number;
   onlineCents: number;
   cashCents: number;
+  /** Tips taken. Not the truck's money: split at close. */
+  tipCents: number;
   topItems: { name: string; quantity: number }[];
   busiestSlot: { startsAt: Date; count: number } | null;
 };
@@ -128,6 +130,9 @@ export type Insights = {
     onlineCents: number;
     counterCents: number;
     refundedCents: number;
+    /** Tips and tax taken. Neither is the truck's to keep. */
+    tipCents: number;
+    taxCents: number;
     /** Mean order value over the window; 0 when there were no orders. */
     averageOrderCents: number;
   };
@@ -137,6 +142,23 @@ export type Insights = {
   byHour: { hour: number; orderCount: number }[];
   /** The same-length window immediately before, for a comparison. */
   previous: { orderCount: number; netCents: number };
+};
+
+/**
+ * What to cook for one stop, before anyone turns up.
+ *
+ * Counted per dish and per choice, because "12 tacos" is not a prep list if
+ * five of them are corn and seven flour. Voided lines are left out, and so are
+ * orders nobody paid for.
+ */
+export type PrepList = {
+  totalOrders: number;
+  items: {
+    name: string;
+    quantity: number;
+    /** "Corn x5, Flour x7", for the dishes where the choice changes the work. */
+    choices: { label: string; quantity: number }[];
+  }[];
 };
 
 export type OrderStatus =

@@ -159,6 +159,8 @@ export function sendDailySummaryEmail(input: {
   orderCount: number;
   netCents: number;
   counterCents: number;
+  /** Shown apart from the total: this belongs to whoever worked the window. */
+  tipCents: number;
   onlineCents: number;
   topItems: { name: string; quantity: number }[];
 }): Promise<SendResult> {
@@ -171,6 +173,7 @@ export function sendDailySummaryEmail(input: {
     `Taken: ${money(input.netCents)}`,
     `Orders: ${input.orderCount}`,
     `At the window: ${money(input.counterCents)}`,
+    ...(input.tipCents > 0 ? [`Tips: ${money(input.tipCents)}`] : []),
     `Online: ${money(input.onlineCents)}`,
     top ? `Selling: ${top}` : "",
     "",
@@ -187,6 +190,7 @@ export function sendDailySummaryEmail(input: {
     <table style="width:100%;border-collapse:collapse;margin-top:12px">
       ${row("Orders", String(input.orderCount))}
       ${row("At the window", money(input.counterCents))}
+      ${input.tipCents > 0 ? row("Tips", money(input.tipCents)) : ""}
       ${row("Online", money(input.onlineCents))}
       ${top ? row("Selling", top) : ""}
     </table>

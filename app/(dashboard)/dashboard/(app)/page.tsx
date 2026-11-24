@@ -1,6 +1,15 @@
 import Link from "next/link";
-import { getDashboardServices, getManagedMenu, getServiceOrders, getSetupProgress, getTodaysNumbers, requireTruckAccess } from "@/lib/tenant";
+import {
+  getDashboardServices,
+  getManagedMenu,
+  getPrepList,
+  getServiceOrders,
+  getSetupProgress,
+  getTodaysNumbers,
+  requireTruckAccess,
+} from "@/lib/tenant";
 import { isHappeningNow } from "@/lib/service";
+import { formatWhen } from "@/lib/time";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { ServiceScreen } from "@/components/dashboard/service-screen";
 import { TodaysNumbers } from "@/components/dashboard/todays-numbers";
@@ -27,30 +36,45 @@ export default async function ServicePage({ searchParams }: Props) {
     services.find((s) => s.id === serviceParam) ?? services.find((s) => isHappeningNow(s, now)) ?? services[0];
 
   if (!selected) {
+    // A truck with nothing set up is not an empty queue, it is a new business.
+    // Leading with "No stops scheduled" makes the app's first words to an owner
+    // a complaint about something they have not done yet, with the list that
+    // actually helps pushed below the fold.
+    const brandNew = !setup.hasMenu && !setup.hasStop && !setup.hasOrder;
+
     return (
       <main className="mx-auto max-w-7xl px-4 py-12">
-        <h1 className="text-[1.75rem] font-semibold tracking-[-0.02em]">No stops scheduled</h1>
+        <h1 className="text-[1.75rem] font-semibold tracking-[-0.02em]">
+          {brandNew ? `Welcome to ${truck.name}` : "No stops scheduled"}
+        </h1>
         <p className="mt-3 max-w-prose text-muted-foreground">
-          Orders show up here once you have a stop on the schedule. Add one and publish it, and this screen becomes
-          your queue for the day.
+          {brandNew
+            ? "Three things and you are trading. Each one is checked against your truck, so the list keeps itself honest."
+            : "Orders show up here once you have a stop on the schedule. Add one and publish it, and this screen becomes your queue for the day."}
         </p>
-        <Link
-          href="/dashboard/schedule"
-          className="mt-4 inline-flex h-12 items-center rounded-xl bg-foreground px-5 text-[1.0625rem] font-bold text-background outline-none focus-visible:ring-4 focus-visible:ring-foreground/30"
-        >
-          Go to Schedule
-        </Link>
-        <div className="mt-8 max-w-[40rem] space-y-4">
+
+        <div className="mt-6 max-w-[40rem] space-y-4">
           <SetupChecklist progress={setup} truckSlug={truck.slug} />
-          <TodaysNumbers numbers={today} timeZone={truck.timezone} />
+          {!brandNew && (
+            <>
+              <Link
+                href="/dashboard/schedule"
+                className="inline-flex h-12 items-center rounded-xl bg-foreground px-5 text-[1.0625rem] font-bold text-background outline-none focus-visible:ring-4 focus-visible:ring-foreground/30"
+              >
+                Go to Schedule
+              </Link>
+              <TodaysNumbers numbers={today} timeZone={truck.timezone} />
+            </>
+          )}
         </div>
       </main>
     );
   }
 
-  const [orders, menu] = await Promise.all([
+  const [orders, menu, prep] = await Promise.all([
     getServiceOrders(truck.id, selected.id),
     getManagedMenu(truck.id),
+    getPrepList(truck.id, selected.id),
   ]);
   const stockSections = (menu?.sections ?? [])
     .map((s) => ({ ...s, items: s.items.filter((i) => !i.archived) }))
@@ -65,6 +89,8 @@ export default async function ServicePage({ searchParams }: Props) {
         selectedId={selected.id}
         orders={orders}
         stockSections={stockSections}
+        prep={prep}
+        stopLabel={formatWhen(selected.startsAt, truck.timezone, now)}
         today={
           <div className="space-y-4">
             <SetupChecklist progress={setup} truckSlug={truck.slug} />

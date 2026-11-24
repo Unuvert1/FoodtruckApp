@@ -5,6 +5,7 @@ import { getOrderDetail, requireTruckAccess } from "@/lib/tenant";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { OrderDetail } from "@/components/dashboard/order-detail";
 import { OrderDetailActions } from "@/components/dashboard/order-detail-actions";
+import { KitchenTicket } from "@/components/dashboard/kitchen-ticket";
 import { formatTime } from "@/lib/time";
 
 export const dynamic = "force-dynamic";
@@ -38,6 +39,8 @@ export default async function OrderPage({ params }: Props) {
           truckName={truck.name}
           pickupLabel={order.pickupAt ? formatTime(order.pickupAt, truck.timezone) : "Counter sale"}
         />
+        {/* Screen-invisible. Printing this page prints the ticket, not the page. */}
+        <KitchenTicket order={order} truckName={truck.name} timezone={truck.timezone} />
       </main>
       <AutoRefresh seconds={10} />
     </>

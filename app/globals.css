@@ -226,3 +226,37 @@
     display: none;
   }
 }
+
+/*
+ * Printing one region of the page.
+ *
+ * visibility rather than display: it inherits, but a descendant can turn it
+ * back on regardless of its ancestors. That is what lets this work on a sheet
+ * or a dialog, which Radix renders through a portal somewhere else in the
+ * document entirely -- display:none on the ancestors would take the portal
+ * with it.
+ */
+@media print {
+  body:has([data-print-region]) * {
+    visibility: hidden;
+  }
+  body:has([data-print-region]) [data-print-region],
+  body:has([data-print-region]) [data-print-region] * {
+    visibility: visible;
+  }
+  [data-print-region] {
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: 100%;
+    max-height: none;
+    overflow: visible;
+    border: 0;
+    background: #fff;
+    color: #000;
+    box-shadow: none;
+  }
+  /* Controls are for the screen; a sheet of paper cannot be tapped. */
+  [data-print-hide] {
+    display: none !important;
+  }
+}

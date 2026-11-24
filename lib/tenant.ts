@@ -32,6 +32,7 @@ import type {
   TeamMember,
   Insights,
   InsightsRange,
+  PrepList,
   TodaysNumbers,
   Truck,
   TruckSettings,
@@ -502,6 +503,8 @@ export async function getInsights(
         placedAt: true,
         totalCents: true,
         refundedCents: true,
+        tipCents: true,
+        taxCents: true,
         source: true,
         lineItems: { where: { voidedAt: null }, select: { nameSnapshot: true, quantity: true, lineTotalCents: true } },
       },
@@ -523,11 +526,17 @@ export async function getInsights(
   let onlineCents = 0;
   let counterCents = 0;
   let refundedCents = 0;
+  // Reported separately because neither is the truck's to keep: tips belong to
+  // whoever worked the window, and tax belongs to the state.
+  let tipCents = 0;
+  let taxCents = 0;
 
   for (const order of orders) {
     const net = order.totalCents - order.refundedCents;
     netCents += net;
     refundedCents += order.refundedCents;
+    tipCents += order.tipCents;
+    taxCents += order.taxCents;
     if (order.source === "COUNTER") counterCents += net;
     else onlineCents += net;
 
@@ -558,6 +567,8 @@ export async function getInsights(
       onlineCents,
       counterCents,
       refundedCents,
+      tipCents,
+      taxCents,
       averageOrderCents: orders.length === 0 ? 0 : Math.round(netCents / orders.length),
     },
     topItems: [...sold.entries()]
@@ -600,6 +611,7 @@ export async function getDayNumbers(truckId: string, timeZone: string, dayKey: s
     select: {
       totalCents: true,
       refundedCents: true,
+      tipCents: true,
       source: true,
       tender: true,
       pickupSlot: { select: { startsAt: true } },
@@ -611,6 +623,8 @@ export async function getDayNumbers(truckId: string, timeZone: string, dayKey: s
   let counterCents = 0;
   let onlineCents = 0;
   let cashCents = 0;
+  // Not the truck's money: whoever worked the window splits this at close.
+  let tipCents = 0;
   const sold = new Map<string, number>();
   const perSlot = new Map<number, number>();
 
@@ -620,6 +634,7 @@ export async function getDayNumbers(truckId: string, timeZone: string, dayKey: s
     if (order.source === "COUNTER") counterCents += net;
     else onlineCents += net;
     if (order.tender === "CASH") cashCents += net;
+    tipCents += order.tipCents;
 
     for (const line of order.lineItems) {
       sold.set(line.nameSnapshot, (sold.get(line.nameSnapshot) ?? 0) + line.quantity);
@@ -643,6 +658,7 @@ export async function getDayNumbers(truckId: string, timeZone: string, dayKey: s
     counterCents,
     onlineCents,
     cashCents,
+    tipCents,
     topItems,
     busiestSlot: busiest ? { startsAt: new Date(busiest[0]), count: busiest[1] } : null,
   };
@@ -778,6 +794,54 @@ export async function getDashboardServices(truckId: string, now: Date): Promise<
     include: { location: true },
   });
   return toServicesWithLocations(rows);
+}
+
+/**
+ * What to cook for one stop.
+ *
+ * The reason a truck takes pre-orders at all is to know this before the rush,
+ * and until now the only way to find out was to open every order and count.
+ *
+ * Counted per dish and per choice: twelve tacos is not a prep list when five
+ * are corn and seven are flour. Unpaid checkouts and cancelled orders are left
+ * out -- nobody should prep for food that was never bought -- and so are
+ * voided lines.
+ */
+export async function getPrepList(truckId: string, serviceId: string): Promise<PrepList> {
+  const orders = await prisma.order.findMany({
+    where: { truckId, serviceId, status: { notIn: ["PENDING_PAYMENT", "CANCELLED"] } },
+    select: {
+      lineItems: {
+        where: { voidedAt: null },
+        select: { nameSnapshot: true, quantity: true, modifiersSnapshot: true },
+      },
+    },
+  });
+
+  const dishes = new Map<string, { quantity: number; choices: Map<string, number> }>();
+  for (const order of orders) {
+    for (const line of order.lineItems) {
+      const dish = dishes.get(line.nameSnapshot) ?? { quantity: 0, choices: new Map<string, number>() };
+      dish.quantity += line.quantity;
+      for (const choice of modifierNames(line.modifiersSnapshot)) {
+        dish.choices.set(choice, (dish.choices.get(choice) ?? 0) + line.quantity);
+      }
+      dishes.set(line.nameSnapshot, dish);
+    }
+  }
+
+  return {
+    totalOrders: orders.length,
+    items: [...dishes.entries()]
+      .sort((a, b) => b[1].quantity - a[1].quantity || a[0].localeCompare(b[0]))
+      .map(([name, dish]) => ({
+        name,
+        quantity: dish.quantity,
+        choices: [...dish.choices.entries()]
+          .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+          .map(([label, quantity]) => ({ label, quantity })),
+      })),
+  };
 }
 
 /** Paid orders for one service, in pickup order. Unpaid checkouts aren't the kitchen's business yet. */
@@ -1821,10 +1885,96 @@ export async function createTruckForUser(
   await prisma.truck.create({
     data: {
       ...input,
-      memberships: { create: { clerkUserId, role: "OWNER" } },
+      // The same address goes on the membership as well as the truck: the team
+      // list shows whoever it finds here, and without it the owner appears as
+      // a raw Clerk id.
+      memberships: { create: { clerkUserId, role: "OWNER", email: input.notificationEmail } },
       menus: { create: { name: "Menu", isDefault: true, sections: { create: { name: "Menu", sortOrder: 0 } } } },
     },
   });
+}
+
+/**
+ * A menu to start from, for a truck that has none.
+ *
+ * Adding every dish by hand -- name, description, price, choices -- before you
+ * can take a single order is where a new vendor gives up, so this writes a
+ * small one they edit into their own. Deliberately generic food rather than
+ * anything resembling a real trader's menu, and it refuses once a truck has
+ * items of its own, so it can never overwrite real work.
+ *
+ * The one modifier group is there on purpose: it is a worked example of a
+ * feature nobody would otherwise find.
+ */
+export async function addStarterMenu(truckId: string): Promise<"added" | "not-empty" | "no-menu"> {
+  const menuId = await getDefaultMenuIdForTruck(truckId);
+  if (!menuId) return "no-menu";
+  if ((await prisma.menuItem.count({ where: { truckId } })) > 0) return "not-empty";
+
+  const STARTER: { section: string; items: { name: string; description: string; priceCents: number }[] }[] = [
+    {
+      section: "Mains",
+      items: [
+        { name: "House special", description: "Your signature dish. Edit this to describe it.", priceCents: 1200 },
+        { name: "Classic wrap", description: "Rice, beans, salad and your choice of filling.", priceCents: 1000 },
+        { name: "Side of fries", description: "Skin on, salted.", priceCents: 400 },
+      ],
+    },
+    {
+      section: "Drinks",
+      items: [
+        { name: "Soft drink", description: "Canned.", priceCents: 250 },
+        { name: "Bottled water", description: "", priceCents: 200 },
+      ],
+    },
+  ];
+
+  const existing = await prisma.menuSection.findMany({ where: { menuId }, select: { id: true, name: true } });
+
+  for (const [index, group] of STARTER.entries()) {
+    // A new truck is created with one section called "Menu": reuse it for the
+    // first group rather than leaving an empty one behind.
+    const reusable = index === 0 ? existing[0] : existing.find((e) => e.name === group.section);
+    const sectionId = reusable
+      ? (await prisma.menuSection.update({
+          where: { id: reusable.id },
+          data: { name: group.section, sortOrder: index },
+          select: { id: true },
+        })).id
+      : (await prisma.menuSection.create({
+          data: { menuId, name: group.section, sortOrder: index },
+          select: { id: true },
+        })).id;
+
+    for (const [itemIndex, item] of group.items.entries()) {
+      await prisma.menuItem.create({
+        data: {
+          truckId,
+          sectionId,
+          ...item,
+          sortOrder: itemIndex,
+          ...(item.name === "Classic wrap" && {
+            modifierGroups: {
+              create: {
+                name: "Filling",
+                minSelect: 1,
+                maxSelect: 1,
+                required: true,
+                options: {
+                  create: [
+                    { name: "Chicken", sortOrder: 0 },
+                    { name: "Beef", priceDeltaCents: 100, sortOrder: 1 },
+                    { name: "Vegetarian", sortOrder: 2 },
+                  ],
+                },
+              },
+            },
+          }),
+        },
+      });
+    }
+  }
+  return "added";
 }
 
 export const DEMO_TRUCK_SLUG = "demo-truck";

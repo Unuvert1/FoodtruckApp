@@ -86,6 +86,12 @@ export default async function InsightsPage({ searchParams }: Props) {
                 value={formatCents(totals.onlineCents)}
                 sub={`${formatCents(totals.counterCents)} at the window`}
               />
+              {/* Neither of these is the truck's to keep, so they are shown
+                  apart from "Taken" rather than folded into it. */}
+              {totals.tipCents > 0 && (
+                <Figure label="Tips" value={formatCents(totals.tipCents)} sub="Split at close" />
+              )}
+              {totals.taxCents > 0 && <Figure label="Tax collected" value={formatCents(totals.taxCents)} />}
               {totals.refundedCents > 0 && <Figure label="Refunded" value={formatCents(totals.refundedCents)} />}
             </dl>
           </section>

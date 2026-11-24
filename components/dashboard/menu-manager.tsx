@@ -6,7 +6,7 @@ import { Camera, Plus, Trash2 } from "lucide-react";
 import type { ManagedItem, ManagedSection } from "@/lib/types";
 import { formatCents } from "@/lib/money";
 import { cn } from "@/lib/utils";
-import { addSection, setArchived, setStock } from "@/app/(dashboard)/dashboard/actions";
+import { addSection, addStarterMenuAction, setArchived, setStock } from "@/app/(dashboard)/dashboard/actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ItemFormSheet } from "@/components/dashboard/item-form-sheet";
@@ -28,6 +28,16 @@ export function MenuManager({ sections }: { sections: ManagedSection[] }) {
   const archived = sections.flatMap((s) =>
     s.items.filter((i) => i.archived).map((i) => ({ ...i, sectionName: s.name }))
   );
+  // Nothing at all, not even something archived: a menu nobody has started.
+  const empty = sections.every((s) => s.items.length === 0);
+
+  function addStarter() {
+    setError(null);
+    startTransition(async () => {
+      const result = await addStarterMenuAction();
+      if (!result.ok) setError(result.error);
+    });
+  }
 
   function archive(item: ManagedItem, value: boolean) {
     setError(null);
@@ -65,6 +75,24 @@ export function MenuManager({ sections }: { sections: ManagedSection[] }) {
       </p>
 
       <ErrorBanner message={error} className="mt-4" />
+
+      {empty && (
+        <div className="mt-6 rounded-2xl border border-dashed border-border p-5">
+          <p className="font-semibold">Start from a sample menu</p>
+          <p className="mt-1 max-w-prose text-[0.9375rem] text-muted-foreground">
+            Five placeholder dishes across two sections, one of them with a choice attached, so you can see how it
+            all fits together. Edit the names and prices into your own, and delete anything you do not sell.
+          </p>
+          <Button
+            variant="outline"
+            disabled={pending}
+            onClick={addStarter}
+            className="mt-4 h-11 rounded-xl px-4 text-[0.9375rem] font-semibold"
+          >
+            Add a sample menu
+          </Button>
+        </div>
+      )}
 
       {sections.map((section) => {
         const items = section.items.filter((i) => !i.archived);

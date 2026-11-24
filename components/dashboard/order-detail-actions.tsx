@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Printer } from "lucide-react";
 import type { OrderView } from "@/lib/types";
 import { formatCents } from "@/lib/money";
 import { ACTIVE_STATUSES, ADVANCE_LABEL, isAdvanceable } from "@/lib/orders/status";
@@ -29,6 +29,7 @@ export function OrderDetailActions({ order, truckName, pickupLabel }: Props) {
   return (
     <div className="border-t border-border">
       {isActive && <AdvanceButton order={order} />}
+      {isActive && <PrintTicket />}
       <Contact order={order} truckName={truckName} />
       {canVoid && <IssueBlock order={order} pickupLabel={pickupLabel} canCancel={isActive} />}
     </div>
@@ -70,6 +71,25 @@ function AdvanceButton({ order }: { order: OrderView }) {
           {error}
         </p>
       )}
+    </div>
+  );
+}
+
+/** Prints the kitchen ticket on the page, not the page. */
+function PrintTicket() {
+  return (
+    <div className="px-4 pt-3">
+      <button
+        type="button"
+        onClick={() => window.print()}
+        className={cn(
+          "inline-flex h-11 items-center gap-2 rounded-xl border border-border px-4 text-[0.9375rem] font-semibold",
+          focusRing
+        )}
+      >
+        <Printer aria-hidden className="size-4" />
+        Print ticket
+      </button>
     </div>
   );
 }

@@ -93,6 +93,7 @@ async function sendDailySummaries(now: Date): Promise<number> {
         orderCount: numbers.orderCount,
         netCents: numbers.netCents,
         counterCents: numbers.counterCents,
+        tipCents: numbers.tipCents,
         onlineCents: numbers.onlineCents,
         topItems: numbers.topItems,
       });

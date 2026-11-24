@@ -17,6 +17,7 @@ import {
   getOrderStatus,
   isSlugTaken,
   isUniqueViolation,
+  addStarterMenu,
   joinDemoTruck,
   requireTruckAccess,
   setItemArchived,
@@ -155,6 +156,21 @@ export async function addSection(name: string): Promise<ActionResult> {
   const created = await createSection(truck.id, parsed.data);
   refresh(truck.slug);
   return created ? { ok: true } : fail("Your truck doesn't have a menu yet.");
+}
+
+/**
+ * Fills an empty menu with something to edit. Owner-only and refuses on a
+ * truck that already has items, so it can never overwrite real work.
+ */
+export async function addStarterMenuAction(): Promise<ActionResult> {
+  const { truck, role } = await requireTruckAccess();
+  if (role !== "OWNER") return fail("Only the owner can add a starter menu.");
+
+  const result = await addStarterMenu(truck.id);
+  refresh(truck.slug);
+  if (result === "not-empty") return fail("Your menu already has items, so this would overwrite them.");
+  if (result === "no-menu") return fail("Your truck doesn't have a menu yet.");
+  return { ok: true };
 }
 
 // ─── Onboarding ────────────────────────────────────────────────────────────
