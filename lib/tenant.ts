@@ -57,6 +57,11 @@ async function earliestBookableStart(db: Tx | typeof prisma, truckId: string, no
 /** Services customers can see and order from. DRAFT, ENDED, and CANCELLED stay hidden. */
 const VISIBLE_SERVICE_STATUSES: ServiceStatus[] = ["PUBLISHED", "LIVE"];
 
+/** How long a checkout may sit unpaid before its pickup seat is given back.
+ * Comfortably longer than any real card flow, and shorter than Stripe's own
+ * 24-hour session expiry, which is what it stands in for. */
+const ABANDONED_CHECKOUT_MINUTES = 60;
+
 // ─── Row → view mappers ────────────────────────────────────────────────────
 
 type TruckRow = Prisma.TruckGetPayload<object>;
@@ -276,8 +281,12 @@ export const requireTruckAccess = cache(async (): Promise<TruckAccess> => {
       include: { truck: true },
     });
   let membership = await findMembership();
-  // Dev login bypass: go straight to the demo truck instead of onboarding.
-  if (!membership && DEV_AUTH_BYPASS && (await joinDemoTruck(userId, null))) membership = await findMembership();
+  // Dev login bypass: go straight to the demo truck instead of onboarding, as
+  // its owner -- this path cannot run in a production build, so the owner-only
+  // screens are reachable locally without signing in.
+  if (!membership && DEV_AUTH_BYPASS && (await joinDemoTruck(userId, null, "OWNER"))) {
+    membership = await findMembership();
+  }
   if (!membership) redirect("/dashboard/onboarding");
 
   return {
@@ -1022,6 +1031,64 @@ export async function cancelOrder(
 }
 
 /**
+ * Records a refund Stripe made without us asking -- one issued from the Stripe
+ * dashboard. Found by payment intent, because such a refund carries none of
+ * our metadata.
+ *
+ * `amountRefundedCents` is the charge's running total rather than a delta, so
+ * this sets the figure instead of incrementing it: a replayed webhook, or a
+ * second partial refund, both land on the same number. refundedCents is raised
+ * to match, since the customer has been credited whether or not anybody voided
+ * a line in the dashboard, but never lowered -- a credit owed in cash is not
+ * cancelled by a smaller card refund.
+ */
+export async function recordStripeRefund(paymentIntentId: string, amountRefundedCents: number): Promise<boolean> {
+  const order = await prisma.order.findUnique({
+    where: { stripePaymentIntentId: paymentIntentId },
+    select: { id: true, refundedCents: true },
+  });
+  if (!order) return false;
+
+  await prisma.order.update({
+    where: { id: order.id },
+    data: {
+      stripeRefundedCents: amountRefundedCents,
+      refundedCents: Math.max(order.refundedCents, amountRefundedCents),
+    },
+  });
+  return true;
+}
+
+/**
+ * Releases pickup seats held by checkouts nobody finished.
+ *
+ * A seat is reserved when the order is created, before payment, so a slot
+ * cannot oversell while someone is typing their card in. Stripe does send
+ * checkout.session.expired, but that arrives a day later and only if the
+ * webhook is registered and reachable -- and a seat held by a ghost is a seat
+ * a paying customer is told is gone. This is the backstop: anything still
+ * PENDING_PAYMENT well past its checkout window goes back.
+ */
+export async function sweepAbandonedCheckouts(
+  now: Date,
+  olderThanMinutes = ABANDONED_CHECKOUT_MINUTES
+): Promise<number> {
+  const cutoff = new Date(now.getTime() - olderThanMinutes * 60 * 1000);
+  const stale = await prisma.order.findMany({
+    where: { status: "PENDING_PAYMENT", placedAt: { lt: cutoff } },
+    select: { id: true, truckId: true },
+  });
+
+  let released = 0;
+  // One at a time, through the same guarded path the webhook uses, so a payment
+  // landing at this exact moment cannot have its order cancelled underneath it.
+  for (const order of stale) {
+    if (await cancelUnpaidOrder(order.truckId, order.id)) released++;
+  }
+  return released;
+}
+
+/**
  * Orders still waiting to be accepted. Drives the nav cue on every dashboard
  * page, so it counts only what the Service screen can actually open: an order
  * left paid on a stop that finished days ago is a thing to find on the Orders
@@ -1762,16 +1829,35 @@ export async function createTruckForUser(
 
 export const DEMO_TRUCK_SLUG = "demo-truck";
 
-/** Development helper: make this user an owner of the seeded demo truck. */
-export async function joinDemoTruck(clerkUserId: string, email: string | null): Promise<boolean> {
+/**
+ * Put this user on the seeded demo truck.
+ *
+ * The role is the caller's to choose, and the default is the safe one. The
+ * development bypass asks for OWNER, because the whole point of it is to work
+ * on the owner-only screens without signing in. A stranger tapping "Manage the
+ * demo truck" on the live site gets STAFF: the demo is there to be looked at,
+ * and an owner can change settings, rewrite the schedule, and -- now that
+ * refunds move money -- cancel orders out of the Stripe account.
+ *
+ * The notification address is only taken from an owner for the same reason:
+ * otherwise the first stranger through the door starts receiving the demo
+ * truck's order emails.
+ */
+export async function joinDemoTruck(
+  clerkUserId: string,
+  email: string | null,
+  role: MembershipRole = "STAFF"
+): Promise<boolean> {
   const truck = await prisma.truck.findUnique({ where: { slug: DEMO_TRUCK_SLUG } });
   if (!truck) return false;
   await prisma.membership.upsert({
     where: { truckId_clerkUserId: { truckId: truck.id, clerkUserId } },
+    // An existing member keeps the role they already have: joining twice must
+    // never be a way to climb from STAFF to OWNER.
     update: {},
-    create: { truckId: truck.id, clerkUserId, role: "OWNER" },
+    create: { truckId: truck.id, clerkUserId, role },
   });
-  if (email && !truck.notificationEmail) {
+  if (role === "OWNER" && email && !truck.notificationEmail) {
     await prisma.truck.update({ where: { id: truck.id }, data: { notificationEmail: email } });
   }
   return true;

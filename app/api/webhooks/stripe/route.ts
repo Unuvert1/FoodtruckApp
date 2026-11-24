@@ -4,7 +4,13 @@
 import { markOrderPaid } from "@/lib/orders/markOrderPaid";
 import { processStripeEvent, verifyStripeEvent } from "@/lib/payments/stripeEvents";
 import { getStripe, paymentsEnabled } from "@/lib/stripe";
-import { cancelUnpaidOrder, claimWebhookEvent, finishWebhookEvent, getOrderForPayment } from "@/lib/tenant";
+import {
+  cancelUnpaidOrder,
+  claimWebhookEvent,
+  finishWebhookEvent,
+  getOrderForPayment,
+  recordStripeRefund,
+} from "@/lib/tenant";
 
 export const runtime = "nodejs";
 
@@ -29,6 +35,7 @@ export async function POST(request: Request) {
       },
       markPaid: markOrderPaid,
       cancelUnpaid: cancelUnpaidOrder,
+      recordRefund: recordStripeRefund,
     });
     return Response.json({ received: true, outcome });
   } catch (error) {

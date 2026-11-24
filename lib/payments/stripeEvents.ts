@@ -29,9 +29,16 @@ export type PaymentDeps = {
   ): Promise<{ status: string; totalCents: number; stripeCheckoutSessionId: string | null } | null>;
   markPaid(truckId: string, orderId: string, paymentIntentId: string | null): Promise<void>;
   cancelUnpaid(truckId: string, orderId: string): Promise<boolean>;
+  /**
+   * Record a refund Stripe already made, found by payment intent -- a refund
+   * issued from the Stripe dashboard carries no order metadata of ours.
+   * Takes the charge's running total, not a delta, so a replayed event or a
+   * second partial refund settles on the same figure either way.
+   */
+  recordRefund(paymentIntentId: string, amountRefundedCents: number): Promise<boolean>;
 };
 
-export type EventOutcome = "paid" | "cancelled" | "duplicate" | "ignored" | "rejected";
+export type EventOutcome = "paid" | "cancelled" | "refunded" | "duplicate" | "ignored" | "rejected";
 
 function paymentIntentId(session: Stripe.Checkout.Session): string | null {
   const pi = session.payment_intent;
@@ -49,6 +56,17 @@ export async function processStripeEvent(event: Stripe.Event, deps: PaymentDeps)
 }
 
 async function handle(event: Stripe.Event, deps: PaymentDeps): Promise<EventOutcome> {
+  // A refund made in the Stripe dashboard, which is how a vendor refunds
+  // someone ad hoc. Without this the app would go on showing the money as
+  // taken -- in the queue, in the day's figures and in Insights -- while
+  // Stripe had already sent it back.
+  if (event.type === "charge.refunded") {
+    const charge = event.data.object;
+    const intent = typeof charge.payment_intent === "string" ? charge.payment_intent : charge.payment_intent?.id;
+    if (!intent) return "ignored";
+    return (await deps.recordRefund(intent, charge.amount_refunded ?? 0)) ? "refunded" : "ignored";
+  }
+
   if (
     event.type !== "checkout.session.completed" &&
     event.type !== "checkout.session.async_payment_succeeded" &&

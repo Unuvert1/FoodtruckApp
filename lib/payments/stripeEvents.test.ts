@@ -48,6 +48,7 @@ function deps(over: Partial<PaymentDeps> = {}): PaymentDeps {
     getOrder: vi.fn().mockResolvedValue({ status: "PENDING_PAYMENT", totalCents: 2500, stripeCheckoutSessionId: "cs_1" }),
     markPaid: vi.fn().mockResolvedValue(undefined),
     cancelUnpaid: vi.fn().mockResolvedValue(true),
+    recordRefund: vi.fn().mockResolvedValue(true),
     ...over,
   };
 }
@@ -108,8 +109,47 @@ describe("processStripeEvent", () => {
 
   it("ignores other event types", async () => {
     const d = deps();
-    expect(await processStripeEvent(event("charge.refunded", {}), d)).toBe("ignored");
+    expect(await processStripeEvent(event("payment_intent.created", {}), d)).toBe("ignored");
     expect(d.finishEvent).toHaveBeenCalled();
+  });
+
+  // A refund issued from the Stripe dashboard, which carries none of our
+  // metadata -- the payment intent is the only way back to the order.
+  it("records a refund made in the Stripe dashboard", async () => {
+    const d = deps();
+    const charge = { payment_intent: "pi_1", amount_refunded: 500 };
+
+    expect(await processStripeEvent(event("charge.refunded", charge), d)).toBe("refunded");
+    expect(d.recordRefund).toHaveBeenCalledWith("pi_1", 500);
+  });
+
+  it("passes the charge's running total, not a delta, so a replay settles the same", async () => {
+    const d = deps();
+    await processStripeEvent(event("charge.refunded", { payment_intent: "pi_1", amount_refunded: 2500 }, "evt_a"), d);
+    await processStripeEvent(event("charge.refunded", { payment_intent: "pi_1", amount_refunded: 2500 }, "evt_b"), d);
+
+    expect(d.recordRefund).toHaveBeenNthCalledWith(1, "pi_1", 2500);
+    expect(d.recordRefund).toHaveBeenNthCalledWith(2, "pi_1", 2500);
+  });
+
+  it("takes the payment intent when Stripe expands it into an object", async () => {
+    const d = deps();
+    await processStripeEvent(event("charge.refunded", { payment_intent: { id: "pi_9" }, amount_refunded: 100 }), d);
+
+    expect(d.recordRefund).toHaveBeenCalledWith("pi_9", 100);
+  });
+
+  it("ignores a refund on a charge that is not one of ours", async () => {
+    const d = deps({ recordRefund: vi.fn().mockResolvedValue(false) });
+    expect(await processStripeEvent(event("charge.refunded", { payment_intent: "pi_x", amount_refunded: 100 }), d)).toBe(
+      "ignored"
+    );
+  });
+
+  it("ignores a refund with no payment intent to trace back", async () => {
+    const d = deps();
+    expect(await processStripeEvent(event("charge.refunded", { amount_refunded: 100 }), d)).toBe("ignored");
+    expect(d.recordRefund).not.toHaveBeenCalled();
   });
 
   it("leaves the event unfinished if processing fails, so Stripe retries it", async () => {
