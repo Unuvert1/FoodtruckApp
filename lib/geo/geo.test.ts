@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { mapGeoapify } from "@/lib/geo/geoapify";
 import { mapPhoton } from "@/lib/geo/photon";
-import { createRateLimiter } from "@/lib/geo/rate-limit";
+import { createRateLimiter } from "@/lib/rate-limit";
 import { parseBias } from "@/lib/geo/shape";
 
 describe("mapGeoapify", () => {

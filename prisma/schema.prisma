@@ -101,6 +101,7 @@ model Truck {
   menuItems   MenuItem[]
   dishPhotos  DishPhoto[]
   orders      Order[]
+  activity    ActivityEvent[]
 }
 
 // The tenancy boundary. Clerk only supplies the user's identity.
@@ -354,7 +355,8 @@ model Order {
   pickedUpAt              DateTime?
   acceptedAt              DateTime? // set when the vendor taps Accept (PAID → PREPARING)
   autoCompletedAt         DateTime? // set by the 30-minute READY sweep, not by a human tap
-  refundedCents           Int         @default(0) // sum of voided line items; no money has moved yet
+  refundedCents           Int         @default(0) // total credited to the customer (sum of voided lines, or the whole order on a cancel)
+  stripeRefundedCents     Int         @default(0) // of that, how much Stripe actually sent back. The difference is owed in cash at the window.
   source                  OrderSource @default(WEB)
   tender                  TenderType? // counter sales only: how it was paid
   updatedAt               DateTime    @updatedAt
@@ -390,6 +392,42 @@ model OrderLineItem {
   menuItem MenuItem? @relation(fields: [menuItemId], references: [id], onDelete: SetNull)
 
   @@index([orderId])
+}
+
+/// Who did the consequential things. Append-only: a row is never edited or
+/// deleted, because a record that can be rewritten answers no question worth
+/// asking. Staff can cancel orders and send refunds, and until this existed
+/// nothing said which of them did.
+///
+/// actorEmail is a snapshot rather than a join: a member removed from the
+/// truck must still read as a person, not a dangling id.
+model ActivityEvent {
+  id         String   @id @default(cuid())
+  truckId    String
+  actorId    String // clerkUserId, or "stripe" for something Stripe did on its own
+  actorEmail String?
+  action     ActivityAction
+  /// What it was about, as text: an order number, a stop, a dish.
+  subject    String
+  /// Money that moved, where any did. Integer cents, like everything else.
+  amountCents Int?
+  /// One line of context, already written for a human to read.
+  detail     String   @default("")
+  orderId    String?
+  createdAt  DateTime @default(now())
+
+  truck Truck @relation(fields: [truckId], references: [id], onDelete: Cascade)
+
+  @@index([truckId, createdAt])
+}
+
+enum ActivityAction {
+  ORDER_CANCELLED
+  LINE_VOIDED
+  STOP_CANCELLED
+  REFUND_SENT
+  REFUND_FAILED
+  REFUND_EXTERNAL
 }
 
 // Stripe webhook idempotency guard: insert before processing.

@@ -11,7 +11,7 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { DEV_AUTH_BYPASS, getUserId } from "@/lib/dev-auth";
 import { Prisma } from "@/lib/generated/prisma/client";
-import type { MembershipRole, OrderStatus, ServiceStatus } from "@/lib/generated/prisma/enums";
+import type { ActivityAction, MembershipRole, OrderStatus, ServiceStatus } from "@/lib/generated/prisma/enums";
 import { inviteState, type InviteState } from "@/lib/invites";
 import { ACTIVE_STATUSES, AUTO_COMPLETE_AFTER_MINUTES } from "@/lib/orders/status";
 import type {
@@ -30,6 +30,10 @@ import type {
   Service,
   SetupProgress,
   TeamMember,
+  ActivityEntry,
+  Insights,
+  InsightsRange,
+  PrepList,
   TodaysNumbers,
   Truck,
   TruckSettings,
@@ -37,7 +41,7 @@ import type {
 import type { PricingItem } from "@/lib/pricing";
 import { formatCounterNumber, formatOrderNumber } from "@/lib/orders/order-number";
 import { closesMinutesBeforeOf, opensHoursBeforeOf } from "@/lib/schedule/ordering-window";
-import { zonedDateKey, zonedDayRangeOf } from "@/lib/time";
+import { addDaysToDateKey, toZonedTimeInput, zonedDateKey, zonedDayRangeOf } from "@/lib/time";
 import type { ExistingSlot, SlotPlan, SlotSpec } from "@/lib/schedule/slots";
 
 type Tx = Prisma.TransactionClient;
@@ -54,6 +58,11 @@ async function earliestBookableStart(db: Tx | typeof prisma, truckId: string, no
 
 /** Services customers can see and order from. DRAFT, ENDED, and CANCELLED stay hidden. */
 const VISIBLE_SERVICE_STATUSES: ServiceStatus[] = ["PUBLISHED", "LIVE"];
+
+/** How long a checkout may sit unpaid before its pickup seat is given back.
+ * Comfortably longer than any real card flow, and shorter than Stripe's own
+ * 24-hour session expiry, which is what it stands in for. */
+const ABANDONED_CHECKOUT_MINUTES = 60;
 
 // ─── Row → view mappers ────────────────────────────────────────────────────
 
@@ -252,6 +261,8 @@ export const getTruckFromRequest = cache(async (slug: string): Promise<Truck | n
 
 export type TruckAccess = {
   userId: string;
+  /** The member's address, as captured when they joined. May be null. */
+  email: string | null;
   role: MembershipRole;
   truck: Truck;
   notificationEmail: string | null;
@@ -274,13 +285,20 @@ export const requireTruckAccess = cache(async (): Promise<TruckAccess> => {
       include: { truck: true },
     });
   let membership = await findMembership();
-  // Dev login bypass: go straight to the demo truck instead of onboarding.
-  if (!membership && DEV_AUTH_BYPASS && (await joinDemoTruck(userId, null))) membership = await findMembership();
+  // Dev login bypass: go straight to the demo truck instead of onboarding, as
+  // its owner -- this path cannot run in a production build, so the owner-only
+  // screens are reachable locally without signing in.
+  if (!membership && DEV_AUTH_BYPASS && (await joinDemoTruck(userId, null, "OWNER"))) {
+    membership = await findMembership();
+  }
   if (!membership) redirect("/dashboard/onboarding");
 
   return {
     userId,
     role: membership.role,
+    // Captured when they joined. The activity log snapshots it onto each row,
+    // so a member who later leaves still reads as a person.
+    email: membership.email,
     truck: toTruck(membership.truck),
     notificationEmail: membership.truck.notificationEmail,
   };
@@ -453,6 +471,125 @@ export async function getTodaysNumbers(truckId: string, timeZone: string, now: D
 }
 
 /**
+ * The Insights page: one pass over a window of orders, bucketed in the truck's
+ * own timezone.
+ *
+ * Deliberately one query rather than a day-by-day loop -- thirty days would be
+ * thirty round trips, and the bucketing is cheaper in memory than in Postgres
+ * once a timezone is involved. Cancelled and unpaid orders are left out for the
+ * same reason the daily figures leave them out: neither is money.
+ *
+ * Every day in the range appears, including the ones that took nothing. A chart
+ * with the quiet days missing would silently redraw a week as though it were
+ * busier than it was.
+ */
+export async function getInsights(
+  truckId: string,
+  timeZone: string,
+  rangeDays: InsightsRange,
+  now: Date
+): Promise<Insights> {
+  const todayKey = zonedDateKey(now, timeZone);
+  const firstKey = addDaysToDateKey(todayKey, -(rangeDays - 1));
+  const windowStart = zonedDayRangeOf(timeZone, firstKey).startsAt;
+  const windowEnd = zonedDayRangeOf(timeZone, todayKey).endsAt;
+  // The same length again, immediately before, so "up on last week" means
+  // something comparable rather than a different number of days.
+  const previousStart = zonedDayRangeOf(timeZone, addDaysToDateKey(firstKey, -rangeDays)).startsAt;
+
+  const counted: Prisma.OrderWhereInput = {
+    truckId,
+    status: { notIn: ["PENDING_PAYMENT", "CANCELLED"] },
+  };
+
+  const [orders, previousRows] = await Promise.all([
+    prisma.order.findMany({
+      where: { ...counted, placedAt: { gte: windowStart, lt: windowEnd } },
+      select: {
+        placedAt: true,
+        totalCents: true,
+        refundedCents: true,
+        tipCents: true,
+        taxCents: true,
+        source: true,
+        lineItems: { where: { voidedAt: null }, select: { nameSnapshot: true, quantity: true, lineTotalCents: true } },
+      },
+    }),
+    prisma.order.findMany({
+      where: { ...counted, placedAt: { gte: previousStart, lt: windowStart } },
+      select: { totalCents: true, refundedCents: true },
+    }),
+  ]);
+
+  const perDay = new Map<string, { netCents: number; orderCount: number }>();
+  for (let i = 0; i < rangeDays; i++) {
+    perDay.set(addDaysToDateKey(firstKey, i), { netCents: 0, orderCount: 0 });
+  }
+
+  const perHour = new Map<number, number>();
+  const sold = new Map<string, { quantity: number; netCents: number }>();
+  let netCents = 0;
+  let onlineCents = 0;
+  let counterCents = 0;
+  let refundedCents = 0;
+  // Reported separately because neither is the truck's to keep: tips belong to
+  // whoever worked the window, and tax belongs to the state.
+  let tipCents = 0;
+  let taxCents = 0;
+
+  for (const order of orders) {
+    const net = order.totalCents - order.refundedCents;
+    netCents += net;
+    refundedCents += order.refundedCents;
+    tipCents += order.tipCents;
+    taxCents += order.taxCents;
+    if (order.source === "COUNTER") counterCents += net;
+    else onlineCents += net;
+
+    const day = perDay.get(zonedDateKey(order.placedAt, timeZone));
+    // A day can be missing only if the clock moved between the query and here.
+    if (day) {
+      day.netCents += net;
+      day.orderCount += 1;
+    }
+
+    const hour = Number(toZonedTimeInput(order.placedAt, timeZone).slice(0, 2));
+    perHour.set(hour, (perHour.get(hour) ?? 0) + 1);
+
+    for (const line of order.lineItems) {
+      const entry = sold.get(line.nameSnapshot) ?? { quantity: 0, netCents: 0 };
+      entry.quantity += line.quantity;
+      entry.netCents += line.lineTotalCents;
+      sold.set(line.nameSnapshot, entry);
+    }
+  }
+
+  return {
+    rangeDays,
+    days: [...perDay.entries()].map(([dayKey, v]) => ({ dayKey, ...v })),
+    totals: {
+      orderCount: orders.length,
+      netCents,
+      onlineCents,
+      counterCents,
+      refundedCents,
+      tipCents,
+      taxCents,
+      averageOrderCents: orders.length === 0 ? 0 : Math.round(netCents / orders.length),
+    },
+    topItems: [...sold.entries()]
+      .sort((a, b) => b[1].quantity - a[1].quantity || a[0].localeCompare(b[0]))
+      .slice(0, 8)
+      .map(([name, v]) => ({ name, ...v })),
+    byHour: [...perHour.entries()].sort((a, b) => a[0] - b[0]).map(([hour, orderCount]) => ({ hour, orderCount })),
+    previous: {
+      orderCount: previousRows.length,
+      netCents: previousRows.reduce((sum, o) => sum + o.totalCents - o.refundedCents, 0),
+    },
+  };
+}
+
+/**
  * How far a new truck has got. Three things, each of which is checked rather
  * than ticked off by hand, so the list can never disagree with reality — and it
  * stops being rendered at all once they are all true.
@@ -480,6 +617,7 @@ export async function getDayNumbers(truckId: string, timeZone: string, dayKey: s
     select: {
       totalCents: true,
       refundedCents: true,
+      tipCents: true,
       source: true,
       tender: true,
       pickupSlot: { select: { startsAt: true } },
@@ -491,6 +629,8 @@ export async function getDayNumbers(truckId: string, timeZone: string, dayKey: s
   let counterCents = 0;
   let onlineCents = 0;
   let cashCents = 0;
+  // Not the truck's money: whoever worked the window splits this at close.
+  let tipCents = 0;
   const sold = new Map<string, number>();
   const perSlot = new Map<number, number>();
 
@@ -500,6 +640,7 @@ export async function getDayNumbers(truckId: string, timeZone: string, dayKey: s
     if (order.source === "COUNTER") counterCents += net;
     else onlineCents += net;
     if (order.tender === "CASH") cashCents += net;
+    tipCents += order.tipCents;
 
     for (const line of order.lineItems) {
       sold.set(line.nameSnapshot, (sold.get(line.nameSnapshot) ?? 0) + line.quantity);
@@ -523,6 +664,7 @@ export async function getDayNumbers(truckId: string, timeZone: string, dayKey: s
     counterCents,
     onlineCents,
     cashCents,
+    tipCents,
     topItems,
     busiestSlot: busiest ? { startsAt: new Date(busiest[0]), count: busiest[1] } : null,
   };
@@ -658,6 +800,54 @@ export async function getDashboardServices(truckId: string, now: Date): Promise<
     include: { location: true },
   });
   return toServicesWithLocations(rows);
+}
+
+/**
+ * What to cook for one stop.
+ *
+ * The reason a truck takes pre-orders at all is to know this before the rush,
+ * and until now the only way to find out was to open every order and count.
+ *
+ * Counted per dish and per choice: twelve tacos is not a prep list when five
+ * are corn and seven are flour. Unpaid checkouts and cancelled orders are left
+ * out -- nobody should prep for food that was never bought -- and so are
+ * voided lines.
+ */
+export async function getPrepList(truckId: string, serviceId: string): Promise<PrepList> {
+  const orders = await prisma.order.findMany({
+    where: { truckId, serviceId, status: { notIn: ["PENDING_PAYMENT", "CANCELLED"] } },
+    select: {
+      lineItems: {
+        where: { voidedAt: null },
+        select: { nameSnapshot: true, quantity: true, modifiersSnapshot: true },
+      },
+    },
+  });
+
+  const dishes = new Map<string, { quantity: number; choices: Map<string, number> }>();
+  for (const order of orders) {
+    for (const line of order.lineItems) {
+      const dish = dishes.get(line.nameSnapshot) ?? { quantity: 0, choices: new Map<string, number>() };
+      dish.quantity += line.quantity;
+      for (const choice of modifierNames(line.modifiersSnapshot)) {
+        dish.choices.set(choice, (dish.choices.get(choice) ?? 0) + line.quantity);
+      }
+      dishes.set(line.nameSnapshot, dish);
+    }
+  }
+
+  return {
+    totalOrders: orders.length,
+    items: [...dishes.entries()]
+      .sort((a, b) => b[1].quantity - a[1].quantity || a[0].localeCompare(b[0]))
+      .map(([name, dish]) => ({
+        name,
+        quantity: dish.quantity,
+        choices: [...dish.choices.entries()]
+          .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+          .map(([label, quantity]) => ({ label, quantity })),
+      })),
+  };
 }
 
 /** Paid orders for one service, in pickup order. Unpaid checkouts aren't the kitchen's business yet. */
@@ -817,7 +1007,7 @@ export async function voidOrderLineItem(
   orderId: string,
   lineItemId: string,
   opts: { reason: "SOLD_OUT" | "CUSTOMER_REQUEST" | "MISTAKE"; refund: boolean; now: Date }
-): Promise<"voided" | "already" | "missing"> {
+): Promise<{ outcome: "voided" | "already" | "missing"; cents: number }> {
   return prisma.$transaction(async (tx) => {
     const line = await tx.orderLineItem.findFirst({
       where: {
@@ -827,15 +1017,15 @@ export async function voidOrderLineItem(
       },
       select: { lineTotalCents: true, voidedAt: true },
     });
-    if (!line) return "missing";
-    if (line.voidedAt) return "already";
+    if (!line) return { outcome: "missing" as const, cents: 0 };
+    if (line.voidedAt) return { outcome: "already" as const, cents: 0 };
 
     const cents = opts.refund ? line.lineTotalCents : 0; // integer cents, excl. tax
     const { count } = await tx.orderLineItem.updateMany({
       where: { id: lineItemId, orderId, voidedAt: null }, // the gate
       data: { voidedAt: opts.now, voidedReason: opts.reason, voidedCents: cents },
     });
-    if (count !== 1) return "already";
+    if (count !== 1) return { outcome: "already" as const, cents: 0 };
 
     if (cents > 0) {
       await tx.order.updateMany({
@@ -843,10 +1033,11 @@ export async function voidOrderLineItem(
         data: { refundedCents: { increment: cents } },
       });
     }
-    // TODO(Stream C): issue the partial Stripe refund for `cents` here, and
-    // apportion tax + platform fee. Until then refundedCents is a record of
-    // what the truck owes, settled at the window.
-    return "voided";
+    // The Stripe refund is the caller's job, deliberately: it must happen
+    // outside this transaction, or a rollback could hide money that has
+    // already left. refundedCents is the credit owed; Order.stripeRefundedCents
+    // records how much of it Stripe actually sent back.
+    return { outcome: "voided" as const, cents };
   });
 }
 
@@ -874,18 +1065,21 @@ export async function advanceOrderStatus(
 }
 
 /** Cancel an active order and give its pickup-slot seat back. */
-export async function cancelOrder(truckId: string, orderId: string): Promise<boolean> {
+export async function cancelOrder(
+  truckId: string,
+  orderId: string
+): Promise<{ cancelled: boolean; refundCents: number }> {
   return prisma.$transaction(async (tx) => {
     const order = await tx.order.findFirst({
       where: { id: orderId, truckId, status: { in: ACTIVE_STATUSES } },
-      select: { pickupSlotId: true, status: true },
+      select: { pickupSlotId: true, status: true, totalCents: true, refundedCents: true },
     });
-    if (!order) return false;
+    if (!order) return { cancelled: false, refundCents: 0 };
     const { count } = await tx.order.updateMany({
       where: { id: orderId, truckId, status: order.status },
       data: { status: "CANCELLED" },
     });
-    if (count !== 1) return false;
+    if (count !== 1) return { cancelled: false, refundCents: 0 };
     // A counter sale holds no slot, so there is nothing to give back.
     if (order.pickupSlotId) {
       await tx.pickupSlot.updateMany({
@@ -893,8 +1087,145 @@ export async function cancelOrder(truckId: string, orderId: string): Promise<boo
         data: { bookedCount: { decrement: 1 } },
       });
     }
-    return true;
+    // Cancelling credits whatever has not already been credited by a void.
+    const refundCents = Math.max(0, order.totalCents - order.refundedCents);
+    if (refundCents > 0) {
+      await tx.order.updateMany({
+        where: { id: orderId, truckId },
+        data: { refundedCents: { increment: refundCents } },
+      });
+    }
+    // The Stripe call belongs outside this transaction. See voidOrderLineItem.
+    return { cancelled: true, refundCents };
   });
+}
+
+/**
+ * Records a refund Stripe made without us asking -- one issued from the Stripe
+ * dashboard. Found by payment intent, because such a refund carries none of
+ * our metadata.
+ *
+ * `amountRefundedCents` is the charge's running total rather than a delta, so
+ * this sets the figure instead of incrementing it: a replayed webhook, or a
+ * second partial refund, both land on the same number. refundedCents is raised
+ * to match, since the customer has been credited whether or not anybody voided
+ * a line in the dashboard, but never lowered -- a credit owed in cash is not
+ * cancelled by a smaller card refund.
+ */
+export async function recordStripeRefund(paymentIntentId: string, amountRefundedCents: number): Promise<boolean> {
+  const order = await prisma.order.findUnique({
+    where: { stripePaymentIntentId: paymentIntentId },
+    select: { id: true, truckId: true, orderNumber: true, refundedCents: true, stripeRefundedCents: true },
+  });
+  if (!order) return false;
+
+  await prisma.order.update({
+    where: { id: order.id },
+    data: {
+      stripeRefundedCents: amountRefundedCents,
+      refundedCents: Math.max(order.refundedCents, amountRefundedCents),
+    },
+  });
+
+  // Logged only when the figure actually moved, so Stripe replaying an event
+  // does not fill the log with the same line. No human did this one, and the
+  // log says so rather than attributing it to whoever happened to be signed in.
+  if (amountRefundedCents !== order.stripeRefundedCents) {
+    await recordActivity({
+      truckId: order.truckId,
+      actorId: "stripe",
+      action: "REFUND_EXTERNAL",
+      subject: order.orderNumber,
+      amountCents: amountRefundedCents - order.stripeRefundedCents,
+      detail: "Refunded from the Stripe dashboard, not from this app.",
+      orderId: order.id,
+    });
+  }
+  return true;
+}
+
+/**
+ * Releases pickup seats held by checkouts nobody finished.
+ *
+ * A seat is reserved when the order is created, before payment, so a slot
+ * cannot oversell while someone is typing their card in. Stripe does send
+ * checkout.session.expired, but that arrives a day later and only if the
+ * webhook is registered and reachable -- and a seat held by a ghost is a seat
+ * a paying customer is told is gone. This is the backstop: anything still
+ * PENDING_PAYMENT well past its checkout window goes back.
+ */
+export async function sweepAbandonedCheckouts(
+  now: Date,
+  olderThanMinutes = ABANDONED_CHECKOUT_MINUTES
+): Promise<number> {
+  const cutoff = new Date(now.getTime() - olderThanMinutes * 60 * 1000);
+  const stale = await prisma.order.findMany({
+    where: { status: "PENDING_PAYMENT", placedAt: { lt: cutoff } },
+    select: { id: true, truckId: true },
+  });
+
+  let released = 0;
+  // One at a time, through the same guarded path the webhook uses, so a payment
+  // landing at this exact moment cannot have its order cancelled underneath it.
+  for (const order of stale) {
+    if (await cancelUnpaidOrder(order.truckId, order.id)) released++;
+  }
+  return released;
+}
+
+/**
+ * Writes one line to the activity log.
+ *
+ * Never throws out to the caller: an action that already happened must not be
+ * reported as failed because the record of it could not be written. A missing
+ * line is bad; a cancelled order that claims it did not cancel is worse.
+ */
+export async function recordActivity(input: {
+  truckId: string;
+  actorId: string;
+  actorEmail?: string | null;
+  action: ActivityAction;
+  subject: string;
+  amountCents?: number | null;
+  detail?: string;
+  orderId?: string | null;
+}): Promise<void> {
+  try {
+    await prisma.activityEvent.create({
+      data: {
+        truckId: input.truckId,
+        actorId: input.actorId,
+        actorEmail: input.actorEmail ?? null,
+        action: input.action,
+        subject: input.subject,
+        amountCents: input.amountCents ?? null,
+        detail: input.detail ?? "",
+        orderId: input.orderId ?? null,
+      },
+    });
+  } catch (error) {
+    console.error("[activity] could not record", input.action, error);
+  }
+}
+
+/** The log, newest first. Read-only: nothing in the app edits or deletes a row. */
+export async function getActivity(truckId: string, take = 100): Promise<ActivityEntry[]> {
+  const rows = await prisma.activityEvent.findMany({
+    where: { truckId },
+    orderBy: { createdAt: "desc" },
+    take,
+  });
+  return rows.map((r) => ({
+    id: r.id,
+    actorId: r.actorId,
+    actorEmail: r.actorEmail,
+    action: r.action,
+    subject: r.subject,
+    amountCents: r.amountCents,
+    detail: r.detail,
+    orderId: r.orderId,
+    createdAt: r.createdAt.toISOString(),
+  }));
 }
 
 /**
@@ -1285,21 +1616,23 @@ export async function setServiceStatus(
   truckId: string,
   serviceId: string,
   status: "DRAFT" | "PUBLISHED" | "CANCELLED"
-): Promise<{ ok: boolean; cancelledOrders: number }> {
+): Promise<{ ok: boolean; cancelledOrders: number; refunds: { orderId: string; cents: number }[] }> {
   return prisma.$transaction(async (tx) => {
     const { count } = await tx.service.updateMany({
       where: { id: serviceId, truckId, status: { not: "CANCELLED" } },
       data: { status },
     });
-    if (count !== 1) return { ok: false, cancelledOrders: 0 };
-    if (status !== "CANCELLED") return { ok: true, cancelledOrders: 0 };
+    if (count !== 1) return { ok: false, cancelledOrders: 0, refunds: [] };
+    if (status !== "CANCELLED") return { ok: true, cancelledOrders: 0, refunds: [] };
 
-    // TODO(Stream C): refund the paid ones through Stripe.
     const orders = await tx.order.findMany({
       where: { serviceId, truckId, status: { in: ["PENDING_PAYMENT", ...ACTIVE_STATUSES] } },
-      select: { id: true, pickupSlotId: true, status: true },
+      select: { id: true, pickupSlotId: true, status: true, totalCents: true, refundedCents: true },
     });
     let cancelledOrders = 0;
+    // What each cancelled order is owed back. The Stripe calls happen in the
+    // caller, once this transaction has committed.
+    const refunds: { orderId: string; cents: number }[] = [];
     for (const order of orders) {
       const cancelled = await tx.order.updateMany({
         where: { id: order.id, truckId, status: order.status },
@@ -1307,6 +1640,14 @@ export async function setServiceStatus(
       });
       if (cancelled.count !== 1) continue;
       cancelledOrders++;
+      const owed = Math.max(0, order.totalCents - order.refundedCents);
+      if (owed > 0) {
+        await tx.order.updateMany({
+          where: { id: order.id, truckId },
+          data: { refundedCents: { increment: owed } },
+        });
+        refunds.push({ orderId: order.id, cents: owed });
+      }
       if (order.pickupSlotId) {
         await tx.pickupSlot.updateMany({
           where: { id: order.pickupSlotId, bookedCount: { gt: 0 } },
@@ -1314,7 +1655,7 @@ export async function setServiceStatus(
         });
       }
     }
-    return { ok: true, cancelledOrders };
+    return { ok: true, cancelledOrders, refunds };
   });
 }
 
@@ -1620,24 +1961,129 @@ export async function createTruckForUser(
   await prisma.truck.create({
     data: {
       ...input,
-      memberships: { create: { clerkUserId, role: "OWNER" } },
+      // The same address goes on the membership as well as the truck: the team
+      // list shows whoever it finds here, and without it the owner appears as
+      // a raw Clerk id.
+      memberships: { create: { clerkUserId, role: "OWNER", email: input.notificationEmail } },
       menus: { create: { name: "Menu", isDefault: true, sections: { create: { name: "Menu", sortOrder: 0 } } } },
     },
   });
 }
 
+/**
+ * A menu to start from, for a truck that has none.
+ *
+ * Adding every dish by hand -- name, description, price, choices -- before you
+ * can take a single order is where a new vendor gives up, so this writes a
+ * small one they edit into their own. Deliberately generic food rather than
+ * anything resembling a real trader's menu, and it refuses once a truck has
+ * items of its own, so it can never overwrite real work.
+ *
+ * The one modifier group is there on purpose: it is a worked example of a
+ * feature nobody would otherwise find.
+ */
+export async function addStarterMenu(truckId: string): Promise<"added" | "not-empty" | "no-menu"> {
+  const menuId = await getDefaultMenuIdForTruck(truckId);
+  if (!menuId) return "no-menu";
+  if ((await prisma.menuItem.count({ where: { truckId } })) > 0) return "not-empty";
+
+  const STARTER: { section: string; items: { name: string; description: string; priceCents: number }[] }[] = [
+    {
+      section: "Mains",
+      items: [
+        { name: "House special", description: "Your signature dish. Edit this to describe it.", priceCents: 1200 },
+        { name: "Classic wrap", description: "Rice, beans, salad and your choice of filling.", priceCents: 1000 },
+        { name: "Side of fries", description: "Skin on, salted.", priceCents: 400 },
+      ],
+    },
+    {
+      section: "Drinks",
+      items: [
+        { name: "Soft drink", description: "Canned.", priceCents: 250 },
+        { name: "Bottled water", description: "", priceCents: 200 },
+      ],
+    },
+  ];
+
+  const existing = await prisma.menuSection.findMany({ where: { menuId }, select: { id: true, name: true } });
+
+  for (const [index, group] of STARTER.entries()) {
+    // A new truck is created with one section called "Menu": reuse it for the
+    // first group rather than leaving an empty one behind.
+    const reusable = index === 0 ? existing[0] : existing.find((e) => e.name === group.section);
+    const sectionId = reusable
+      ? (await prisma.menuSection.update({
+          where: { id: reusable.id },
+          data: { name: group.section, sortOrder: index },
+          select: { id: true },
+        })).id
+      : (await prisma.menuSection.create({
+          data: { menuId, name: group.section, sortOrder: index },
+          select: { id: true },
+        })).id;
+
+    for (const [itemIndex, item] of group.items.entries()) {
+      await prisma.menuItem.create({
+        data: {
+          truckId,
+          sectionId,
+          ...item,
+          sortOrder: itemIndex,
+          ...(item.name === "Classic wrap" && {
+            modifierGroups: {
+              create: {
+                name: "Filling",
+                minSelect: 1,
+                maxSelect: 1,
+                required: true,
+                options: {
+                  create: [
+                    { name: "Chicken", sortOrder: 0 },
+                    { name: "Beef", priceDeltaCents: 100, sortOrder: 1 },
+                    { name: "Vegetarian", sortOrder: 2 },
+                  ],
+                },
+              },
+            },
+          }),
+        },
+      });
+    }
+  }
+  return "added";
+}
+
 export const DEMO_TRUCK_SLUG = "demo-truck";
 
-/** Development helper: make this user an owner of the seeded demo truck. */
-export async function joinDemoTruck(clerkUserId: string, email: string | null): Promise<boolean> {
+/**
+ * Put this user on the seeded demo truck.
+ *
+ * The role is the caller's to choose, and the default is the safe one. The
+ * development bypass asks for OWNER, because the whole point of it is to work
+ * on the owner-only screens without signing in. A stranger tapping "Manage the
+ * demo truck" on the live site gets STAFF: the demo is there to be looked at,
+ * and an owner can change settings, rewrite the schedule, and -- now that
+ * refunds move money -- cancel orders out of the Stripe account.
+ *
+ * The notification address is only taken from an owner for the same reason:
+ * otherwise the first stranger through the door starts receiving the demo
+ * truck's order emails.
+ */
+export async function joinDemoTruck(
+  clerkUserId: string,
+  email: string | null,
+  role: MembershipRole = "STAFF"
+): Promise<boolean> {
   const truck = await prisma.truck.findUnique({ where: { slug: DEMO_TRUCK_SLUG } });
   if (!truck) return false;
   await prisma.membership.upsert({
     where: { truckId_clerkUserId: { truckId: truck.id, clerkUserId } },
+    // An existing member keeps the role they already have: joining twice must
+    // never be a way to climb from STAFF to OWNER.
     update: {},
-    create: { truckId: truck.id, clerkUserId, role: "OWNER" },
+    create: { truckId: truck.id, clerkUserId, role },
   });
-  if (email && !truck.notificationEmail) {
+  if (role === "OWNER" && email && !truck.notificationEmail) {
     await prisma.truck.update({ where: { id: truck.id }, data: { notificationEmail: email } });
   }
   return true;

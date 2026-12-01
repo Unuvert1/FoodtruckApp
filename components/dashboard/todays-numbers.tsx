@@ -7,7 +7,7 @@ import { formatTime } from "@/lib/time";
  * a chart: this is read at a glance between orders, often one-handed.
  */
 export function TodaysNumbers({ numbers, timeZone }: { numbers: Numbers; timeZone: string }) {
-  const { orderCount, netCents, counterCents, onlineCents, cashCents, topItems, busiestSlot } = numbers;
+  const { orderCount, netCents, counterCents, onlineCents, cashCents, tipCents, topItems, busiestSlot } = numbers;
 
   if (orderCount === 0) {
     return (
@@ -24,6 +24,7 @@ export function TodaysNumbers({ numbers, timeZone }: { numbers: Numbers; timeZon
         <Figure label={orderCount === 1 ? "Order" : "Orders"} value={String(orderCount)} />
         <Figure label="At the window" value={formatCents(counterCents)} sub={`${formatCents(cashCents)} cash`} />
         <Figure label="Online" value={formatCents(onlineCents)} />
+        {tipCents > 0 && <Figure label="Tips" value={formatCents(tipCents)} sub="split at close" />}
       </div>
 
       {(topItems.length > 0 || busiestSlot) && (

@@ -124,7 +124,8 @@ export function OnboardingForm({ appHost, demoAllowed }: { appHost: string; demo
         <div className="mt-6 rounded-2xl border border-dashed border-border p-5">
           <p className="font-semibold">Just trying things out?</p>
           <p className="mt-1 text-sm text-muted-foreground">
-            Manage the seeded demo truck, Ranger Truck, with its menu and sample orders.
+            Look around the seeded demo truck, Ranger Truck, with its menu and sample orders. You join as staff, so
+            the queue, the till and the menu are yours to try; its settings and schedule stay as they are.
           </p>
           <Button
             variant="outline"

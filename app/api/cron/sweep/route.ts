@@ -4,9 +4,12 @@
 //   1. Finish orders nobody closed by hand. A READY order self-advances to
 //      PICKED_UP after 30 minutes, but that sweep has only ever run on a page
 //      load, so a vendor who shuts their laptop leaves orders stuck on READY.
-//   2. Extend repeating stops, so the calendar always runs a fortnight ahead.
+//   2. Give back pickup seats held by checkouts nobody finished. The seat is
+//      reserved before payment so a slot cannot oversell mid-checkout, and
+//      Stripe's expiry event releases it only a day later, if at all.
+//   3. Extend repeating stops, so the calendar always runs a fortnight ahead.
 //      Opening Schedule does this too; this covers the weeks nobody does.
-//   3. Send yesterday's summary to the trucks that asked for one.
+//   4. Send yesterday's summary to the trucks that asked for one.
 //
 // Vercel Cron sends `Authorization: Bearer $CRON_SECRET` when that variable is
 // set on the project. Without the variable the route stays closed, so an
@@ -19,6 +22,7 @@ import {
   getDayNumbers,
   getTrucksForDailySummary,
   getTrucksForMaintenance,
+  sweepAbandonedCheckouts,
   sweepAllAutoCompleted,
 } from "@/lib/tenant";
 import { addDaysToDateKey, zonedDateKey } from "@/lib/time";
@@ -35,6 +39,10 @@ export async function GET(request: Request) {
 
   const now = new Date();
   const completed = await sweepAllAutoCompleted(now);
+  // Seats held by checkouts nobody finished. Stripe's own expiry event covers
+  // this too, a day later and only if the webhook is reachable; a pickup slot
+  // sold out to a ghost is worth not depending on that.
+  const released = await sweepAbandonedCheckouts(now);
 
   let scheduled = 0;
   for (const truck of await getTrucksForMaintenance()) {
@@ -48,7 +56,7 @@ export async function GET(request: Request) {
 
   const summaries = await sendDailySummaries(now);
 
-  return Response.json({ completed, scheduled, summaries });
+  return Response.json({ completed, released, scheduled, summaries });
 }
 
 /**
@@ -85,6 +93,7 @@ async function sendDailySummaries(now: Date): Promise<number> {
         orderCount: numbers.orderCount,
         netCents: numbers.netCents,
         counterCents: numbers.counterCents,
+        tipCents: numbers.tipCents,
         onlineCents: numbers.onlineCents,
         topItems: numbers.topItems,
       });

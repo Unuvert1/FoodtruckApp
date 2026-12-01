@@ -1,9 +1,11 @@
-// Per-truck limiter for address lookups: 30 per minute, 400 per day.
+// Fixed-window rate limiting, in module memory.
 //
-// Honest caveat: this lives in module memory, and each serverless instance has
-// its own, so it is a speed bump, not a wall. It is adequate while the only
-// callers are signed-in vendors. The upgrade path is a table or Upstash Redis
-// behind the same `take()` signature.
+// Honest caveat: each serverless instance has its own map, so this is a speed
+// bump rather than a wall. For the vendor-only geocoder that is adequate. For
+// checkout it raises the cost of exhausting a stop's seats from free to
+// tedious, which together with the hourly sweep that releases unpaid holds is
+// the proportionate answer at this size. The upgrade path is a table or
+// Upstash Redis behind the same `take()` signature.
 
 type Limits = { perMinute: number; perDay: number };
 export type RateLimitResult = { ok: true } | { ok: false; retryAfterSeconds: number };
@@ -36,4 +38,14 @@ export function createRateLimiter({ perMinute, perDay }: Limits, now: () => numb
   };
 }
 
+/** Address lookups, per truck. Protects the provider's quota, not us. */
 export const geoRateLimiter = createRateLimiter({ perMinute: 30, perDay: 400 });
+
+/**
+ * Orders placed, per caller.
+ *
+ * Creating an order reserves a pickup seat before any payment, so an
+ * unthrottled checkout lets anyone sell out a stop for free. Generous enough
+ * that a family ordering separately from one phone hotspot never notices.
+ */
+export const checkoutRateLimiter = createRateLimiter({ perMinute: 5, perDay: 60 });

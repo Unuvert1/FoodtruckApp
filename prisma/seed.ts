@@ -203,6 +203,9 @@ async function main() {
   // Clear the demo truck's data (children before parents), keeping memberships.
   await prisma.order.deleteMany({ where: { truckId: truck.id } });
   await prisma.service.deleteMany({ where: { truckId: truck.id } });
+  // Before locations: a rule points at the spot it repeats on, and that
+  // reference has no cascade -- deleting the spot first is a foreign-key error.
+  await prisma.scheduleRule.deleteMany({ where: { truckId: truck.id } });
   await prisma.menuItem.deleteMany({ where: { truckId: truck.id } });
   await prisma.menu.deleteMany({ where: { truckId: truck.id } });
   await prisma.location.deleteMany({ where: { truckId: truck.id } });

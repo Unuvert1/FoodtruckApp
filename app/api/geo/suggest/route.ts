@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { GEO_BIAS, GEO_PROVIDER } from "@/lib/geo";
-import { geoRateLimiter } from "@/lib/geo/rate-limit";
+import { geoRateLimiter } from "@/lib/rate-limit";
 import { requireTruckAccess } from "@/lib/tenant";
 
 // Address autocomplete for the vendor's schedule form. Vendor-only on purpose:

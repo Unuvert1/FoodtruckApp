@@ -111,8 +111,73 @@ export type TodaysNumbers = {
   counterCents: number;
   onlineCents: number;
   cashCents: number;
+  /** Tips taken. Not the truck's money: split at close. */
+  tipCents: number;
   topItems: { name: string; quantity: number }[];
   busiestSlot: { startsAt: Date; count: number } | null;
+};
+
+/** The window an Insights page is reporting on. */
+export type InsightsRange = 7 | 14 | 30;
+
+export type Insights = {
+  rangeDays: InsightsRange;
+  /** One entry per local day, oldest first, including days that took nothing. */
+  days: { dayKey: string; netCents: number; orderCount: number }[];
+  totals: {
+    orderCount: number;
+    netCents: number;
+    onlineCents: number;
+    counterCents: number;
+    refundedCents: number;
+    /** Tips and tax taken. Neither is the truck's to keep. */
+    tipCents: number;
+    taxCents: number;
+    /** Mean order value over the window; 0 when there were no orders. */
+    averageOrderCents: number;
+  };
+  /** Best sellers by quantity over the whole window. */
+  topItems: { name: string; quantity: number; netCents: number }[];
+  /** Orders per hour of the local day, 0-23, only hours that saw one. */
+  byHour: { hour: number; orderCount: number }[];
+  /** The same-length window immediately before, for a comparison. */
+  previous: { orderCount: number; netCents: number };
+};
+
+/**
+ * What to cook for one stop, before anyone turns up.
+ *
+ * Counted per dish and per choice, because "12 tacos" is not a prep list if
+ * five of them are corn and seven flour. Voided lines are left out, and so are
+ * orders nobody paid for.
+ */
+export type PrepList = {
+  totalOrders: number;
+  items: {
+    name: string;
+    quantity: number;
+    /** "Corn x5, Flour x7", for the dishes where the choice changes the work. */
+    choices: { label: string; quantity: number }[];
+  }[];
+};
+
+/** One line of the activity log, as a screen reads it. */
+export type ActivityEntry = {
+  id: string;
+  actorId: string;
+  actorEmail: string | null;
+  action:
+    | "ORDER_CANCELLED"
+    | "LINE_VOIDED"
+    | "STOP_CANCELLED"
+    | "REFUND_SENT"
+    | "REFUND_FAILED"
+    | "REFUND_EXTERNAL";
+  subject: string;
+  amountCents: number | null;
+  detail: string;
+  orderId: string | null;
+  createdAt: string;
 };
 
 export type OrderStatus =

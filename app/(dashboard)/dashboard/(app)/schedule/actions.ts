@@ -6,6 +6,8 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { refundThroughStripe } from "@/lib/orders/refund";
+import { recordActivity } from "@/lib/tenant";
 import type { ActionResult } from "@/app/(dashboard)/dashboard/actions";
 import { MAX_CLOSES_MINUTES_BEFORE, MAX_OPENS_HOURS_BEFORE } from "@/lib/schedule/ordering-window";
 import { sendStopCancelledEmail } from "@/lib/email";
@@ -154,7 +156,7 @@ export async function saveStop(input: z.input<typeof stopSchema>): Promise<SaveS
 }
 
 export async function setStopStatus(input: { serviceId: string; status: "DRAFT" | "PUBLISHED" | "CANCELLED" }): Promise<ActionResult> {
-  const { truck, role } = await requireTruckAccess();
+  const { truck, role, userId, email } = await requireTruckAccess();
   if (role !== "OWNER") return fail(OWNER_ONLY);
   const parsed = z.object({ serviceId: id, status: z.enum(["DRAFT", "PUBLISHED", "CANCELLED"]) }).safeParse(input);
   if (!parsed.success) return fail("That stop can't be updated.");
@@ -169,8 +171,41 @@ export async function setStopStatus(input: { serviceId: string; status: "DRAFT" 
   const stop = status === "CANCELLED" ? await getStopForNotice(truck.id, serviceId) : null;
 
   const result = await setServiceStatus(truck.id, serviceId, status);
+  if (!result.ok) {
+    refresh(truck.slug);
+    return fail("That stop no longer exists, or was already cancelled.");
+  }
+
+  // Outside the transaction, one refund per cancelled order, each keyed on its
+  // own order so a retried cancellation cannot pay anybody twice. A refund that
+  // fails is reported, never thrown: the stop is already off the schedule.
+  let refunded = 0;
+  let refundsFailed = 0;
+  let refundedCents = 0;
+  for (const { orderId, cents } of result.refunds) {
+    const outcome = await refundThroughStripe({ truckId: truck.id, orderId, cents, key: `cancel:${orderId}` });
+    if (outcome.kind === "refunded") {
+      refunded++;
+      refundedCents += outcome.cents;
+    }
+    if (outcome.kind === "failed") refundsFailed++;
+  }
+
+  if (status === "CANCELLED") {
+    await recordActivity({
+      truckId: truck.id,
+      actorId: userId,
+      actorEmail: email,
+      action: "STOP_CANCELLED",
+      subject: stop ? `${stop.locationName}, ${formatWhen(stop.startsAt, stop.timeZone)}` : "a stop",
+      amountCents: refundedCents,
+      detail: `${result.cancelledOrders} ${result.cancelledOrders === 1 ? "order" : "orders"} cancelled${
+        refundsFailed > 0 ? `, ${refundsFailed} refund${refundsFailed === 1 ? "" : "s"} failed` : ""
+      }`,
+    });
+  }
+
   refresh(truck.slug);
-  if (!result.ok) return fail("That stop no longer exists, or was already cancelled.");
 
   if (stop?.notifyCancellation && stop.notificationEmail) {
     // A failed email must never fail the cancellation: the stop is already off.
@@ -186,7 +221,14 @@ export async function setStopStatus(input: { serviceId: string; status: "DRAFT" 
       console.error("[email] stop-cancelled email failed", error);
     }
   }
-  return { ok: true };
+
+  if (refundsFailed > 0) {
+    return {
+      ok: true,
+      notice: `The stop was cancelled, but ${refundsFailed} card refund${refundsFailed === 1 ? "" : "s"} did not go through. Settle those at the window.`,
+    };
+  }
+  return { ok: true, notice: refunded > 0 ? `${refunded} order${refunded === 1 ? "" : "s"} refunded.` : undefined };
 }
 
 // ─── Repeating stops ───────────────────────────────────────────────────────

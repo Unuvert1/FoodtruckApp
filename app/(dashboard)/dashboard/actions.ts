@@ -17,7 +17,10 @@ import {
   getOrderStatus,
   isSlugTaken,
   isUniqueViolation,
+  addStarterMenu,
+  getOrderDetail,
   joinDemoTruck,
+  recordActivity,
   requireTruckAccess,
   setItemArchived,
   setItemAvailability,
@@ -25,10 +28,13 @@ import {
   userHasTruck,
 } from "@/lib/tenant";
 import { NEXT_STATUS } from "@/lib/orders/status";
+import { refundNotice, refundThroughStripe } from "@/lib/orders/refund";
 import { parseDollarsToCents } from "@/lib/money";
 import { slugSchema } from "@/lib/slug";
 
-export type ActionResult = { ok: true } | { ok: false; error: string };
+/** `notice` is for something the vendor should know that is not a failure —
+ * a refund that could not be sent, say, on an order that did cancel. */
+export type ActionResult = { ok: true; notice?: string } | { ok: false; error: string };
 
 const id = z.string().min(1).max(50);
 const fail = (error: string): ActionResult => ({ ok: false, error });
@@ -58,13 +64,67 @@ export async function advanceOrder(input: z.input<typeof advanceSchema>): Promis
 }
 
 export async function cancelOrderAction(orderId: string): Promise<ActionResult> {
-  const { truck } = await requireTruckAccess();
+  const { truck, userId, email } = await requireTruckAccess();
   if (!id.safeParse(orderId).success) return fail("That order can't be cancelled.");
 
-  // TODO(Stream C): refund the payment through Stripe as part of cancelling.
-  const cancelled = await cancelOrder(truck.id, orderId);
+  // Read before cancelling: the number is what a human recognises in a log.
+  const orderNumber = (await getOrderDetail(truck.id, orderId))?.orderNumber ?? null;
+  const { cancelled, refundCents } = await cancelOrder(truck.id, orderId);
+  if (!cancelled) {
+    refresh(truck.slug);
+    return fail("This order can't be cancelled anymore.");
+  }
+
+  // Outside the transaction above, and keyed on the order, so cancelling twice
+  // (two tabs, a retry) sends the money back once.
+  const outcome = await refundThroughStripe({
+    truckId: truck.id,
+    orderId,
+    cents: refundCents,
+    key: `cancel:${orderId}`,
+  });
+
+  // Who cancelled it, and what happened to the money. Staff can do both.
+  await recordActivity({
+    truckId: truck.id,
+    actorId: userId,
+    actorEmail: email,
+    action: "ORDER_CANCELLED",
+    subject: orderNumber ?? "an order",
+    amountCents: refundCents,
+    detail: refundNotice(outcome),
+    orderId,
+  });
+  // Money that moved gets its own line, so the log answers "what left the
+  // account" without anyone reading prose.
+  if (outcome.kind === "refunded") {
+    await recordActivity({
+      truckId: truck.id,
+      actorId: userId,
+      actorEmail: email,
+      action: "REFUND_SENT",
+      subject: orderNumber ?? "an order",
+      amountCents: outcome.cents,
+      orderId,
+    });
+  }
+  if (outcome.kind === "failed") {
+    await recordActivity({
+      truckId: truck.id,
+      actorId: userId,
+      actorEmail: email,
+      action: "REFUND_FAILED",
+      subject: orderNumber ?? "an order",
+      amountCents: refundCents,
+      detail: outcome.message,
+      orderId,
+    });
+  }
+
   refresh(truck.slug);
-  return cancelled ? { ok: true } : fail("This order can't be cancelled anymore.");
+  // The order is cancelled either way. A refund that did not go through is
+  // something the vendor needs told, not a reason to pretend the cancel failed.
+  return { ok: true, notice: refundNotice(outcome) || undefined };
 }
 
 // ─── Stock & menu ──────────────────────────────────────────────────────────
@@ -137,6 +197,21 @@ export async function addSection(name: string): Promise<ActionResult> {
   const created = await createSection(truck.id, parsed.data);
   refresh(truck.slug);
   return created ? { ok: true } : fail("Your truck doesn't have a menu yet.");
+}
+
+/**
+ * Fills an empty menu with something to edit. Owner-only and refuses on a
+ * truck that already has items, so it can never overwrite real work.
+ */
+export async function addStarterMenuAction(): Promise<ActionResult> {
+  const { truck, role } = await requireTruckAccess();
+  if (role !== "OWNER") return fail("Only the owner can add a starter menu.");
+
+  const result = await addStarterMenu(truck.id);
+  refresh(truck.slug);
+  if (result === "not-empty") return fail("Your menu already has items, so this would overwrite them.");
+  if (result === "no-menu") return fail("Your truck doesn't have a menu yet.");
+  return { ok: true };
 }
 
 // ─── Onboarding ────────────────────────────────────────────────────────────

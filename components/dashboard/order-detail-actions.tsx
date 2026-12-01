@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Printer } from "lucide-react";
 import type { OrderView } from "@/lib/types";
 import { formatCents } from "@/lib/money";
 import { ACTIVE_STATUSES, ADVANCE_LABEL, isAdvanceable } from "@/lib/orders/status";
@@ -29,6 +29,7 @@ export function OrderDetailActions({ order, truckName, pickupLabel }: Props) {
   return (
     <div className="border-t border-border">
       {isActive && <AdvanceButton order={order} />}
+      {isActive && <PrintTicket />}
       <Contact order={order} truckName={truckName} />
       {canVoid && <IssueBlock order={order} pickupLabel={pickupLabel} canCancel={isActive} />}
     </div>
@@ -70,6 +71,25 @@ function AdvanceButton({ order }: { order: OrderView }) {
           {error}
         </p>
       )}
+    </div>
+  );
+}
+
+/** Prints the kitchen ticket on the page, not the page. */
+function PrintTicket() {
+  return (
+    <div className="px-4 pt-3">
+      <button
+        type="button"
+        onClick={() => window.print()}
+        className={cn(
+          "inline-flex h-11 items-center gap-2 rounded-xl border border-border px-4 text-[0.9375rem] font-semibold",
+          focusRing
+        )}
+      >
+        <Printer aria-hidden className="size-4" />
+        Print ticket
+      </button>
     </div>
   );
 }
@@ -122,6 +142,7 @@ function IssueBlock({ order, pickupLabel, canCancel }: { order: OrderView; picku
   const [reason, setReason] = useState<Reason | null>(null);
   const [refund, setRefund] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
 
   const selected = order.lines.find((l) => l.id === lineId && !l.voidedAt) ?? null;
@@ -132,6 +153,7 @@ function IssueBlock({ order, pickupLabel, canCancel }: { order: OrderView; picku
     startTransition(async () => {
       const result = await voidLineItem({ orderId: order.id, lineItemId: selected.id, reason, refund });
       setError(result.ok ? null : result.error);
+      setNotice(result.ok ? (result.notice ?? null) : null);
       if (result.ok) {
         setLineId(null);
         setReason(null);
@@ -143,13 +165,23 @@ function IssueBlock({ order, pickupLabel, canCancel }: { order: OrderView; picku
   function cancel() {
     startTransition(async () => {
       const result = await cancelOrderAction(order.id);
-      if (result.ok) {
-        router.push("/dashboard");
-      } else {
+      if (!result.ok) {
         setError(result.error);
         setConfirming(false);
         router.refresh();
+        return;
       }
+      // The order is cancelled either way. When the money needs a human --
+      // a cash sale to hand back, or a card refund Stripe refused -- stay put
+      // and say so, rather than bouncing to the queue where nobody would read it.
+      if (result.notice) {
+        setError(null);
+        setNotice(result.notice);
+        setConfirming(false);
+        router.refresh();
+        return;
+      }
+      router.push("/dashboard");
     });
   }
 
@@ -245,13 +277,18 @@ function IssueBlock({ order, pickupLabel, canCancel }: { order: OrderView; picku
           Remove item
         </button>
         <p className="mt-2 text-[0.8125rem] text-muted-foreground">
-          Nothing is charged or refunded yet. Settle with the customer at the window.
+          A card order is refunded through Stripe. A cash sale is settled with the customer at the window.
         </p>
-        {/* TODO(Stream C): the partial Stripe refund for the voided line goes here (via voidOrderLineItem). */}
 
         {error && (
           <p role="alert" className="mt-3 text-[0.9375rem] font-medium text-destructive">
             {error}
+          </p>
+        )}
+
+        {notice && (
+          <p role="status" className="mt-3 text-[0.9375rem] font-medium">
+            {notice}
           </p>
         )}
 
