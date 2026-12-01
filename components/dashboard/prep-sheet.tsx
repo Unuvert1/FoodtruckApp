@@ -27,6 +27,12 @@ function useIsWide() {
  * until now the only way to find out was to open every order and count. Sits
  * beside Stock, because both are things you check between orders.
  */
+function description(totalOrders: number, stopLabel: string): string {
+  if (totalOrders === 0) return "Nothing ordered for this stop yet.";
+  const orders = `${totalOrders} ${totalOrders === 1 ? "order" : "orders"}`;
+  return `Everything ordered for ${stopLabel}, across ${orders}. Cancelled orders and removed items are left out.`;
+}
+
 export function PrepSheet({ prep, stopLabel }: { prep: PrepList; stopLabel: string }) {
   const [open, setOpen] = useState(false);
   const wide = useIsWide();
@@ -54,11 +60,7 @@ export function PrepSheet({ prep, stopLabel }: { prep: PrepList; stopLabel: stri
           <SheetHeader className="pr-14">
             <SheetTitle className="text-base font-semibold">Prep list</SheetTitle>
             <SheetDescription className="text-[0.8125rem]">
-              {prep.totalOrders === 0
-                ? "Nothing ordered for this stop yet."
-                : `Everything ordered for ${stopLabel}, across ${prep.totalOrders} ${
-                    prep.totalOrders === 1 ? "order" : "orders"
-                  }. Cancelled orders and removed items are left out.`}
+              {description(prep.totalOrders, stopLabel)}
             </SheetDescription>
           </SheetHeader>
 

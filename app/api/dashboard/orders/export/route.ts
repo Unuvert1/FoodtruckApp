@@ -44,6 +44,12 @@ function field(value: string | number | null): string {
   return `"${safe.replace(/"/g, '""')}"`;
 }
 
+/** How the order arrived, and for a counter sale how it was paid. */
+function sourceLabel(order: { source: string; tender: string | null }): string {
+  if (order.source !== "COUNTER") return "Online";
+  return order.tender ? `Window (${order.tender.toLowerCase()})` : "Window";
+}
+
 function parseDate(value: string | null): Date | undefined {
   if (!value) return undefined;
   const date = new Date(value);
@@ -68,7 +74,7 @@ export async function GET(request: NextRequest) {
       order.orderNumber,
       order.placedAt,
       order.status,
-      order.source === "COUNTER" ? `Window${order.tender ? ` (${order.tender.toLowerCase()})` : ""}` : "Online",
+      sourceLabel(order),
       order.customerName,
       order.customerPhone,
       order.pickupAt,
@@ -87,7 +93,7 @@ export async function GET(request: NextRequest) {
     ].map(field).join(",")
   );
 
-  const header = COLUMNS.map((c) => field(c === "Order" ? c : `${c}${MONEY.has(c) ? " (cents)" : ""}`)).join(",");
+  const header = COLUMNS.map((c) => field(MONEY.has(c) ? `${c} (cents)` : c)).join(",");
   // A BOM so Excel opens UTF-8 names correctly rather than as mojibake.
   const csv = `﻿${header}\n${rows.join("\n")}\n`;
 
