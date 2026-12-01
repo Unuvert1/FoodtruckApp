@@ -1,5 +1,6 @@
 "use server";
 
+import { headers } from "next/headers";
 import { z } from "zod";
 import { getTruckFromRequest } from "@/lib/tenant";
 import { createOrder } from "@/lib/orders/createOrder";
@@ -7,6 +8,7 @@ import { markOrderPaid } from "@/lib/orders/markOrderPaid";
 import { createPaymentLink, requestOrigin } from "@/lib/payments/startPayment";
 import { paymentsEnabled } from "@/lib/stripe";
 import { MAX_QUANTITY_PER_LINE, MAX_TIP_BPS } from "@/lib/pricing";
+import { checkoutRateLimiter } from "@/lib/rate-limit";
 
 // Only IDs, quantities, and the customer's details come from the browser.
 // Every price is recomputed in lib/pricing.ts.
@@ -33,6 +35,21 @@ const placeOrderSchema = z.object({
     .max(50),
 });
 
+/**
+ * Who is asking, as well as a shared proxy can tell.
+ *
+ * x-forwarded-for is client-supplied and trivially spoofed, so this is not an
+ * identity -- it raises the cost of exhausting a stop from free to tedious,
+ * which with the hourly sweep that releases unpaid holds is proportionate.
+ * Everything behind one NAT shares a bucket, which is why the limit is
+ * generous rather than tight.
+ */
+async function callerKey(): Promise<string> {
+  const h = await headers();
+  const forwarded = h.get("x-forwarded-for")?.split(",")[0]?.trim();
+  return forwarded || h.get("x-real-ip") || "unknown";
+}
+
 /** `payUrl` is Stripe's payment page; without it the order page shows a "Pay now" button instead. */
 export type PlaceOrderResult = { ok: true; orderId: string; payUrl?: string } | { ok: false; error: string };
 
@@ -43,6 +60,15 @@ export async function placeOrder(input: z.input<typeof placeOrderSchema>): Promi
 
   const truck = await getTruckFromRequest(truckSlug);
   if (!truck) return { ok: false, error: "This truck doesn't exist." };
+
+  // Creating an order reserves a pickup seat before anyone pays, so an
+  // unthrottled checkout lets one caller sell out a stop for nothing. Keyed
+  // per truck as well as per caller: one truck being hammered must not stop
+  // another's customers ordering.
+  const limit = checkoutRateLimiter.take(`${truck.id}:${await callerKey()}`);
+  if (!limit.ok) {
+    return { ok: false, error: "That is a lot of orders at once. Wait a moment and try again." };
+  }
 
   const result = await createOrder({ ...order, truckId: truck.id, source: "WEB" });
   if (!result.ok) return result;
