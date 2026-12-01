@@ -199,7 +199,7 @@ FPS-93 (demo-truck privilege), FPS-94 (`charge.refunded`), FPS-95 (abandoned
 checkouts), FPS-96 (broken seed), FPS-97 (onboarding), FPS-98 (prep list and
 kitchen tickets), FPS-99 (tips and tax), FPS-100 (activity log), FPS-101
 (production readiness), FPS-102 (static analysis), FPS-103 (Service tab badge).
-**41 story points.**
+**45 story points.**
 
 Open and assigned to me: FPS-85 (review Jovanni's UI changes against the vendor
 side), which cannot start until his work lands, and FPS-87 (final vendor
