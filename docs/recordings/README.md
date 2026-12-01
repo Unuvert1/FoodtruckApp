@@ -5,9 +5,32 @@ what a sprint actually produced without cloning and running anything.
 
 | Sprint | File | Recorded by |
 |---|---|---|
+| Sprint 5 | [Sprint5-Unubileg-Recording.mp4](Sprint5-Unubileg-Recording.mp4) | Unubileg |
 | Sprint 4 | [Sprint4-Unubileg-Recording.mp4](Sprint4-Unubileg-Recording.mp4) | Unubileg |
 | Sprint 4 | [Sprint4-Jovanni-Recording.mp4](Sprint4-Jovanni-Recording.mp4) | Jovanni |
 | Sprint 3 | [Sprint3-Unubileg-Recording.mp4](Sprint3-Unubileg-Recording.mp4) | Unubileg |
+
+## Sprint 5
+
+The vendor side of the final sprint, and mostly the things that were missing
+rather than the things that were wrong.
+
+The part worth watching is the refund. Cancelling an order used to write a
+number and move no money; four TODOs had marked where the Stripe call belonged
+since Sprint 3. What the recording shows is the honest case — the seeded orders
+were never charged through Stripe, so the app says so and tells the vendor to
+settle at the window, rather than claiming to refund money that was never taken.
+
+Also shown: the prep list, which counts per dish and per choice because twelve
+tacos is not a prep list when five are corn and seven are flour; an order
+printing as a kitchen ticket instead of as a web page; the Insights screen over
+7, 14 and 30 days, with tips and tax finally reported after being collected
+since Sprint 2; CSV export of whatever the Orders screen is filtered to; and the
+activity log, which records who cancelled and who refunded now that staff can do
+both.
+
+Recorded against the production database after it was re-seeded, so the orders
+are the demo data rather than the test rows earlier sprints left behind.
 
 ## Sprint 4
 
