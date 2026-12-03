@@ -27,7 +27,7 @@ export function StopBoard() {
                 <span className="w-10 shrink-0 font-street text-xl font-extrabold text-signal sm:text-2xl">{stop.day}</span>
 
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate font-street text-[1.25rem] leading-tight font-bold sm:text-2xl">
+                  <span className="block font-street text-[1.25rem] leading-tight font-bold text-balance sm:text-2xl">
                     {stop.place}
                   </span>
                   <span className="mt-0.5 block text-[0.8125rem] text-brand-foreground/85 tabular-nums sm:text-sm">
