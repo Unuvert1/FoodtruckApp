@@ -10,10 +10,13 @@
   --font-sans: var(--font-body);
   --font-display: var(--font-display);
   --font-heading: var(--font-display);
+  --font-street: var(--font-street);
 
   --color-surface: var(--surface);
   --color-brand: var(--brand);
   --color-brand-foreground: var(--brand-foreground);
+  --color-ink: var(--ink);
+  --color-tomato: var(--tomato);
   --color-signal: var(--signal);
   --color-signal-foreground: var(--signal-foreground);
   --color-new: var(--new);
@@ -192,6 +195,34 @@
   --input: #c9cec7;
   --ring: var(--brand);
   --radius: 0.75rem;
+
+  /* Street-food look (customer pages). Defined here so utilities resolve
+     everywhere, but only the .street scope below changes what they look like. */
+  --ink: #1d2733;
+  --tomato: #c23b17;
+}
+
+/*
+ * The customer-facing redesign, scoped on purpose.
+ *
+ * `.street` is put on the home page / storefront / checkout wrappers and
+ * nowhere in the vendor dashboard, so Unubileg's screens keep the neutral
+ * platform palette above. A truck's own colour still arrives as --brand.
+ */
+.street {
+  --background: #f1f5ee;
+  --foreground: #14201a;
+  --ink: #14201a;
+  --muted-foreground: #455a4d;
+  --border: #c9d5c7;
+  --input: #8fa394;
+  --secondary: #e2ecdf;
+  --muted: #e2ecdf;
+  --accent: #e2ecdf;
+  --signal: #f4c20d;
+  --signal-foreground: #14201a;
+  --tomato: #c23b17;
+  --radius: 0.875rem;
 }
 
 @layer base {
@@ -204,6 +235,38 @@
   }
   body {
     @apply bg-background text-foreground;
+  }
+}
+
+/* Street-food look building blocks (customer pages). @utility so they work with variants like md:boxed. */
+/* Boxed look: a 2px ink edge and a hard, un-blurred shadow. */
+@utility boxed {
+  border: 2px solid var(--ink);
+  box-shadow: 4px 4px 0 var(--ink);
+}
+@utility boxed-sm {
+  border: 2px solid var(--ink);
+  box-shadow: 2px 2px 0 var(--ink);
+}
+/* Buttons and tappable cards that press down into their shadow. */
+@utility press {
+  transition:
+    transform 120ms ease-out,
+    box-shadow 120ms ease-out;
+  &:hover {
+    transform: translate(-1px, -1px);
+    box-shadow: 5px 5px 0 var(--ink);
+  }
+  &:active {
+    transform: translate(3px, 3px);
+    box-shadow: 1px 1px 0 var(--ink);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+    &:hover,
+    &:active {
+      transform: none;
+    }
   }
 }
 

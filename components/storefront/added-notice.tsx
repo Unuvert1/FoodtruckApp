@@ -35,7 +35,7 @@ export function AddedNotice({ menu }: { menu: Menu }) {
       {visible && (
         <p
           key={lastAdded.id}
-          className="mx-auto flex w-fit max-w-full items-center gap-2 rounded-full bg-foreground px-4 py-2.5 text-sm font-medium text-background shadow-lg motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-2 motion-safe:duration-200"
+          className="mx-auto flex w-fit max-w-full items-center gap-2 boxed-sm rounded-full bg-signal px-4 py-2.5 text-sm font-bold text-signal-foreground motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-2 motion-safe:duration-200"
         >
           <Check aria-hidden className="size-4 shrink-0" strokeWidth={3} />
           <span className="truncate">

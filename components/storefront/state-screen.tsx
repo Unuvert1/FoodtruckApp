@@ -14,7 +14,7 @@ type Props = {
 export function StateScreen({ title, children, actions }: Props) {
   return (
     <main className="mx-auto max-w-2xl px-4 py-16">
-      <h1 className="font-display text-4xl font-bold">{title}</h1>
+      <h1 className="font-street text-4xl font-extrabold tracking-tight">{title}</h1>
       {children && <div className="mt-3 text-muted-foreground">{children}</div>}
       {actions && <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3">{actions}</div>}
     </main>
@@ -23,4 +23,4 @@ export function StateScreen({ title, children, actions }: Props) {
 
 /** Inline link styled like the other "go back" links on the storefront. */
 export const stateLinkClass =
-  "inline-block font-semibold text-brand underline underline-offset-4 outline-none focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-background";
+  "inline-block font-bold text-brand underline underline-offset-4 outline-none focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-background";

@@ -123,17 +123,17 @@ export function ReadyAlert({
 
   return (
     <section aria-label="Ready alert" className="px-4 pt-6">
-      <div className="flex items-center gap-3 rounded-2xl bg-surface p-4">
+      <div className="boxed flex items-center gap-3 rounded-2xl bg-surface p-4">
         <Bell aria-hidden className="size-5 shrink-0 text-muted-foreground" />
         <div className="min-w-0 flex-1">
-          <p className="font-semibold">{enabled ? "We'll alert you when it's ready" : "Get an alert when it's ready"}</p>
+          <p className="font-bold">{enabled ? "We'll alert you when it's ready" : "Get an alert when it's ready"}</p>
           <p className="mt-0.5 text-sm text-muted-foreground">{hint}</p>
         </div>
         <Button
           type="button"
           variant="outline"
           onClick={enabled ? turnOff : turnOn}
-          className="h-11 shrink-0 rounded-xl px-4 text-sm font-semibold"
+          className="boxed-sm press h-11 shrink-0 rounded-xl px-4 text-sm font-bold"
         >
           {enabled ? "Turn off" : "Turn on"}
         </Button>

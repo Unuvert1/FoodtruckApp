@@ -151,13 +151,13 @@ export function CheckoutForm({ truck, service, location, menu, slots }: Props) {
           <ChevronLeft aria-hidden className="size-4" />
           Back to menu
         </Link>
-        <h1 className="mt-3 font-display text-[2.5rem] leading-none font-extrabold">Your order</h1>
+        <h1 className="mt-3 font-street text-[2.5rem] leading-none font-extrabold tracking-tight">Your order</h1>
         <p className="mt-2 text-[0.9375rem] text-muted-foreground">
           Pickup from {truck.name} at {location.name}, {formatDayLabel(service.startsAt, tz).toLowerCase()}.
         </p>
         {/* The vendor's note for this stop (e.g. "cash only today"), so it is seen before paying. */}
         {service.publicNote.trim() && (
-          <p className="mt-3 rounded-2xl bg-surface px-4 py-3 text-sm font-medium break-words">
+          <p className="mt-3 boxed rounded-2xl bg-surface px-4 py-3 text-sm font-medium break-words">
             <span className="sr-only">Note from the truck: </span>
             {service.publicNote.trim()}
           </p>
@@ -165,16 +165,16 @@ export function CheckoutForm({ truck, service, location, menu, slots }: Props) {
       </header>
 
       {removedNames.length > 0 && (
-        <p role="status" className="mx-4 mt-5 rounded-2xl bg-surface px-4 py-3.5 text-sm font-medium">
+        <p role="status" className="mx-4 mt-5 boxed rounded-2xl bg-surface px-4 py-3.5 text-sm font-medium">
           {removedMessage(removedNames)}
         </p>
       )}
 
       {ready && resolved.length === 0 && !placed ? (
-        <div className="mx-4 mt-8 rounded-2xl bg-surface px-5 py-8">
+        <div className="mx-4 mt-8 boxed rounded-2xl bg-surface px-5 py-8">
           <p className="font-semibold">Your order is empty.</p>
           <p className="mt-1 text-sm text-muted-foreground">Add something from the menu to get started.</p>
-          <Link href={menuHref} className="mt-4 inline-block font-semibold text-brand underline underline-offset-4">
+          <Link href={menuHref} className="mt-4 inline-block font-bold text-brand underline underline-offset-4">
             Back to menu
           </Link>
         </div>
@@ -183,7 +183,7 @@ export function CheckoutForm({ truck, service, location, menu, slots }: Props) {
           <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start lg:gap-x-8">
             <div>
               <Section title="Items">
-                <ul className="divide-y divide-border rounded-2xl bg-surface px-4">
+                <ul className="divide-y divide-border boxed rounded-2xl bg-surface px-4">
                   {resolved.map((line) => {
                     const unavailable = soldOutReason(line);
                     return (
@@ -201,7 +201,7 @@ export function CheckoutForm({ truck, service, location, menu, slots }: Props) {
                             <p className="mt-1.5 text-sm font-medium tabular-nums">{formatCents(line.lineTotalCents)}</p>
                           )}
                         </div>
-                        <div className="flex h-10 items-center rounded-lg ring-1 ring-border">
+                        <div className="flex h-10 items-center rounded-lg border-2 border-ink">
                           <button
                             type="button"
                             onClick={() => setQuantity(line.key, line.quantity - 1)}
@@ -228,7 +228,7 @@ export function CheckoutForm({ truck, service, location, menu, slots }: Props) {
 
               <Section title="Pickup time" id="field-slot" error={errors.slot}>
                 {slots.length === 0 ? (
-                  <p className="rounded-2xl bg-surface px-4 py-5 text-sm">
+                  <p className="boxed rounded-2xl bg-surface px-4 py-5 text-sm">
                     Every pickup time for this stop is full. You can still order at the window.
                   </p>
                 ) : (
@@ -283,7 +283,7 @@ export function CheckoutForm({ truck, service, location, menu, slots }: Props) {
               </Section>
 
               <Section title="Your details">
-                <div className="space-y-4 rounded-2xl bg-surface p-4">
+                <div className="space-y-4 boxed rounded-2xl bg-surface p-4">
                   <Field id="field-name" label="Name for the order" error={errors.name}>
                     <Input
                       id="name"
@@ -291,7 +291,7 @@ export function CheckoutForm({ truck, service, location, menu, slots }: Props) {
                       value={name}
                       onChange={(e) => setName(e.target.value)}
                       aria-invalid={Boolean(errors.name)}
-                      className="h-12 rounded-xl bg-surface px-3.5 text-base"
+                      className="h-12 rounded-xl border-2 border-ink bg-surface px-3.5 text-base"
                     />
                   </Field>
                   <Field id="field-phone" label="Phone" hint="Only used if there's a problem with your order." error={errors.phone}>
@@ -303,7 +303,7 @@ export function CheckoutForm({ truck, service, location, menu, slots }: Props) {
                       value={phone}
                       onChange={(e) => setPhone(e.target.value)}
                       aria-invalid={Boolean(errors.phone)}
-                      className="h-12 rounded-xl bg-surface px-3.5 text-base"
+                      className="h-12 rounded-xl border-2 border-ink bg-surface px-3.5 text-base"
                     />
                   </Field>
                   {hasSavedDetails ? (
@@ -312,7 +312,7 @@ export function CheckoutForm({ truck, service, location, menu, slots }: Props) {
                       <button
                         type="button"
                         onClick={forgetSavedDetails}
-                        className="font-semibold text-brand underline underline-offset-4 outline-none focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
+                        className="font-bold text-brand underline underline-offset-4 outline-none focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
                       >
                         Clear
                       </button>
@@ -326,7 +326,7 @@ export function CheckoutForm({ truck, service, location, menu, slots }: Props) {
             </div>
             <div className="lg:sticky lg:top-6">
               <Section title="Total">
-                <dl className="space-y-2 rounded-2xl bg-surface p-4 text-[0.9375rem] tabular-nums">
+                <dl className="space-y-2 boxed rounded-2xl bg-surface p-4 text-[0.9375rem] tabular-nums">
                   <Row label="Subtotal" cents={totals.subtotalCents} />
                   <Row label={`Tax (${truck.taxRateBps / 100}%)`} cents={totals.taxCents} />
                   <Row label="Tip" cents={totals.tipCents} />
@@ -339,7 +339,7 @@ export function CheckoutForm({ truck, service, location, menu, slots }: Props) {
             </div>
           </div>
 
-          <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background/95 px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur">
+          <div className="fixed inset-x-0 bottom-0 z-30 border-t-2 border-ink bg-background/95 px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur">
             {soldOutLines.length > 0 && (
               <p role="alert" className="mx-auto mb-3 max-w-2xl lg:max-w-4xl text-sm font-medium text-destructive">
                 {soldOutLines.length === 1
@@ -356,7 +356,7 @@ export function CheckoutForm({ truck, service, location, menu, slots }: Props) {
               type="submit"
               aria-busy={placing}
               disabled={placing || slots.length === 0 || orderable.length === 0 || soldOutLines.length > 0}
-              className="mx-auto flex h-14 w-full max-w-2xl lg:max-w-4xl justify-between rounded-2xl px-5 text-base font-semibold"
+              className="boxed press mx-auto flex h-14 w-full max-w-2xl lg:max-w-4xl justify-between rounded-2xl px-5 text-base font-extrabold disabled:shadow-none"
             >
               <span>{placing ? "Placing order…" : "Place order"}</span>
               <span className="tabular-nums">{formatCents(totals.totalCents)}</span>
@@ -381,7 +381,7 @@ function Section({
 }) {
   return (
     <section id={id} className="scroll-mt-6 px-4 pt-8">
-      <h2 className="mb-3 font-display text-[1.5rem] leading-tight font-bold">{title}</h2>
+      <h2 className="mb-3 font-street text-[1.5rem] leading-tight font-extrabold tracking-tight">{title}</h2>
       {error && (
         <p role="alert" className="mb-3 text-sm font-medium text-destructive">
           {error}
@@ -398,9 +398,9 @@ function Tile({ value, children }: { value: string | number; children: React.Rea
     <Radio.Root
       value={value}
       className={cn(
-        "flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-xl bg-surface px-2 py-2 text-[0.9375rem] ring-1 ring-border outline-none transition-colors",
-        "hover:ring-foreground/30 focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-background",
-        "data-checked:bg-brand data-checked:text-brand-foreground data-checked:ring-brand"
+        "flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-xl border-2 border-ink bg-surface px-2 py-2 text-[0.9375rem] outline-none transition-colors",
+        "hover:bg-signal/50 focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+        "data-checked:bg-brand data-checked:text-brand-foreground data-checked:shadow-[3px_3px_0_var(--ink)]"
       )}
     >
       {children}

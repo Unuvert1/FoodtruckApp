@@ -6,10 +6,13 @@ export function Wordmark({ className }: { className?: string }) {
     <Link
       href="/"
       className={cn(
-        "font-display text-2xl leading-none font-extrabold tracking-tight outline-none focus-visible:ring-2 focus-visible:ring-foreground/40",
+        "inline-flex items-center gap-2 rounded-md font-street text-2xl leading-none font-extrabold tracking-tight outline-none focus-visible:ring-2 focus-visible:ring-ink",
         className
       )}
     >
+      <span aria-hidden className="boxed-sm inline-flex size-7 items-center justify-center rounded-lg bg-signal text-base">
+        ★
+      </span>
       FoodtruckApp
     </Link>
   );

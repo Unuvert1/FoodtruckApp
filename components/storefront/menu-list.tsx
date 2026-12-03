@@ -117,10 +117,10 @@ export function MenuList({ menu, canOrder, closedReason, closedLabel }: Props) {
     return (
       <section id="menu" aria-labelledby="menu-heading" className="scroll-mt-4 pt-10">
         <div className="mx-auto max-w-2xl md:max-w-3xl lg:max-w-4xl px-4">
-          <h2 id="menu-heading" className="font-display text-[1.75rem] leading-tight font-bold">
+          <h2 id="menu-heading" className="font-street text-[1.75rem] leading-tight font-extrabold tracking-tight">
             Menu
           </h2>
-          <div className="mt-3 rounded-2xl bg-surface px-5 py-8">
+          <div className="boxed mt-3 rounded-2xl bg-surface px-5 py-8">
             <p className="font-semibold">The menu isn&apos;t up yet.</p>
             <p className="mt-1 text-sm text-muted-foreground">
               The truck hasn&apos;t added items for this stop. Check back soon, or come see what&apos;s on at the window.
@@ -134,16 +134,16 @@ export function MenuList({ menu, canOrder, closedReason, closedLabel }: Props) {
   return (
     <section id="menu" aria-labelledby="menu-heading" className="scroll-mt-4 pt-10">
       <div className="mx-auto max-w-2xl md:max-w-3xl lg:max-w-4xl px-4">
-        <h2 id="menu-heading" className="font-display text-[1.75rem] leading-tight font-bold">
+        <h2 id="menu-heading" className="font-street text-[1.75rem] leading-tight font-extrabold tracking-tight">
           Menu
         </h2>
 
         {!canOrder && closedReason && (
-          <div className="mt-3 flex items-start gap-3 rounded-2xl bg-surface px-4 py-3.5">
-            <Clock aria-hidden className="mt-0.5 size-5 shrink-0 text-muted-foreground" />
+          <div className="boxed mt-3 flex items-start gap-3 rounded-2xl bg-signal px-4 py-3.5 text-signal-foreground">
+            <Clock aria-hidden className="mt-0.5 size-5 shrink-0" />
             <div>
-              <p className="font-semibold">{closedReason}</p>
-              <p className="mt-0.5 text-sm text-muted-foreground">You can look around now. Adding to your order isn&apos;t available yet.</p>
+              <p className="font-bold">{closedReason}</p>
+              <p className="mt-0.5 text-sm">You can look around now. Adding to your order isn&apos;t available yet.</p>
             </div>
           </div>
         )}
@@ -161,7 +161,7 @@ export function MenuList({ menu, canOrder, closedReason, closedLabel }: Props) {
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search the menu"
               autoComplete="off"
-              className="h-12 rounded-xl bg-surface pr-3.5 pl-10 text-base"
+              className="h-12 rounded-xl border-2 border-ink bg-surface pr-3.5 pl-10 text-base"
             />
           </div>
           <label className="flex min-h-10 cursor-pointer items-center gap-3 text-sm">
@@ -177,7 +177,7 @@ export function MenuList({ menu, canOrder, closedReason, closedLabel }: Props) {
       {sections.length > 0 && (
         <nav
           aria-label="Menu sections"
-          className="sticky top-0 z-20 mt-2 border-b border-border bg-background/95 backdrop-blur supports-backdrop-filter:bg-background/80"
+          className="sticky top-0 z-20 mt-2 border-b-2 border-ink bg-background/95 backdrop-blur supports-backdrop-filter:bg-background/80"
         >
           <ul
             ref={chipListRef}
@@ -197,10 +197,10 @@ export function MenuList({ menu, canOrder, closedReason, closedLabel }: Props) {
                       setActiveId(section.id);
                     }}
                     className={cn(
-                      "inline-flex h-9 items-center rounded-full px-4 text-sm font-medium whitespace-nowrap ring-1 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-brand",
+                      "inline-flex h-10 items-center rounded-full border-2 border-ink px-4 text-sm font-bold whitespace-nowrap outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2",
                       current
-                        ? "bg-brand text-brand-foreground ring-brand"
-                        : "bg-surface ring-border hover:ring-foreground/30"
+                        ? "bg-brand text-brand-foreground"
+                        : "bg-surface hover:bg-signal/60"
                     )}
                   >
                     {section.name}
@@ -214,7 +214,7 @@ export function MenuList({ menu, canOrder, closedReason, closedLabel }: Props) {
 
       <div className="mx-auto max-w-2xl md:max-w-3xl lg:max-w-4xl px-4">
         {sections.length === 0 && (
-          <div className="mt-7 rounded-2xl bg-surface px-5 py-8">
+          <div className="boxed mt-7 rounded-2xl bg-surface px-5 py-8">
             <p className="font-semibold">Nothing matches.</p>
             <p className="mt-1 text-sm text-muted-foreground">
               Try a different word, or show sold out items again.
@@ -225,7 +225,7 @@ export function MenuList({ menu, canOrder, closedReason, closedLabel }: Props) {
                 setQuery("");
                 setHideSoldOut(false);
               }}
-              className="mt-4 font-semibold text-brand underline underline-offset-4 outline-none focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
+              className="mt-4 font-bold text-brand underline underline-offset-4 outline-none focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
             >
               Clear search
             </button>
@@ -233,10 +233,10 @@ export function MenuList({ menu, canOrder, closedReason, closedLabel }: Props) {
         )}
         {sections.map((section) => (
           <div key={section.id} id={section.id} className="scroll-mt-16 pt-7">
-            <h3 className="font-display text-[1.375rem] leading-tight font-semibold">{section.name}</h3>
-            <ul className="mt-3 divide-y divide-border overflow-hidden rounded-2xl bg-surface md:grid md:grid-cols-2 md:gap-3 md:divide-y-0 md:overflow-visible md:rounded-none md:bg-transparent">
+            <h3 className="font-street text-[1.5rem] leading-tight font-extrabold tracking-tight">{section.name}</h3>
+            <ul className="mt-4 grid gap-4 md:grid-cols-2">
               {section.items.map((item) => (
-                <li key={item.id} className="md:overflow-hidden md:rounded-2xl md:bg-surface">
+                <li key={item.id} className={cn("boxed overflow-hidden rounded-2xl bg-surface", !item.isAvailable && "border-ink/50 shadow-[4px_4px_0_rgb(20_32_26/0.35)]")}>
                   <MenuRow item={item} canOrder={canOrder} onSelect={() => setOpenItem(item)} />
                 </li>
               ))}
@@ -269,7 +269,7 @@ function MenuRow({ item, canOrder, onSelect }: { item: MenuItem; canOrder: boole
   const quantity = !hasOptions ? (lines.find((l) => l.key === key)?.quantity ?? 0) : 0;
 
   return (
-    <div className={cn("flex items-start", !soldOut && "hover:bg-muted/60 active:bg-muted")}>
+    <div className={cn("flex items-start", !soldOut && "hover:bg-signal/25 active:bg-signal/50")}>
       <button
         type="button"
         onClick={onSelect}
@@ -280,13 +280,13 @@ function MenuRow({ item, canOrder, onSelect }: { item: MenuItem; canOrder: boole
         )}
       >
         <div className="min-w-0 flex-1">
-          <p className={cn("font-semibold", soldOut && "text-muted-foreground")}>{item.name}</p>
+          <p className={cn("font-street text-lg leading-tight font-extrabold", soldOut && "text-muted-foreground")}>{item.name}</p>
           {item.description && (
             <p className={cn("mt-1 line-clamp-2 text-sm leading-snug text-muted-foreground", soldOut && "opacity-70")}>
               {item.description}
             </p>
           )}
-          <p className="mt-2 text-sm font-medium tabular-nums">
+          <p className="mt-2 text-base font-extrabold tabular-nums">
             {soldOut ? (
               <span className="text-muted-foreground">
                 <span className="line-through">{formatCents(item.priceCents)}</span>
@@ -300,7 +300,7 @@ function MenuRow({ item, canOrder, onSelect }: { item: MenuItem; canOrder: boole
         <ItemPhoto
           src={item.imageUrl}
           alt=""
-          className={cn("size-16 shrink-0 rounded-xl", soldOut && "opacity-50 grayscale")}
+          className={cn("size-16 shrink-0 rounded-xl border-2 border-ink", soldOut && "opacity-50 grayscale")}
         />
       </button>
 
@@ -315,14 +315,14 @@ function MenuRow({ item, canOrder, onSelect }: { item: MenuItem; canOrder: boole
               <Plus className="size-4.5" strokeWidth={2.5} />
             </RoundButton>
           ) : (
-            <div className="flex h-9 items-center rounded-full text-brand ring-1 ring-brand/40">
+            <div className="boxed-sm flex h-9 items-center rounded-full bg-surface text-brand">
               <StepperButton
                 label={quantity === 1 ? `Remove ${item.name}` : `One less ${item.name}`}
                 onClick={() => setQuantity(key, quantity - 1)}
               >
                 {quantity === 1 ? <Trash2 className="size-4" /> : <Minus className="size-4" />}
               </StepperButton>
-              <span aria-live="polite" className="w-5 text-center text-sm font-semibold text-foreground tabular-nums">
+              <span aria-live="polite" className="w-5 text-center text-sm font-extrabold text-foreground tabular-nums">
                 {quantity}
               </span>
               <StepperButton
@@ -348,7 +348,7 @@ function RoundButton({ label, onClick, children }: { label: string; onClick: () 
       type="button"
       aria-label={label}
       onClick={onClick}
-      className="relative flex size-9 items-center justify-center rounded-full text-brand ring-1 ring-brand/40 outline-none after:absolute after:-inset-1.5 after:content-[''] hover:bg-brand/10 focus-visible:ring-2 focus-visible:ring-brand active:bg-brand/20"
+      className="boxed-sm press relative flex size-9 items-center justify-center rounded-full bg-brand text-brand-foreground outline-none after:absolute after:-inset-1.5 after:content-[''] focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2"
     >
       {children}
     </button>

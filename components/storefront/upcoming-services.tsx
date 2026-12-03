@@ -17,12 +17,12 @@ export function UpcomingServices({ truck, services, locations, selectedId, now }
 
   return (
     <section aria-labelledby="stops-heading" className="mx-auto max-w-2xl md:max-w-3xl lg:max-w-4xl px-4 pt-6">
-      <h2 id="stops-heading" className="font-display text-[1.75rem] leading-tight font-bold">
+      <h2 id="stops-heading" className="font-street text-[1.75rem] leading-tight font-extrabold tracking-tight">
         Upcoming stops
       </h2>
       <p className="mt-1 text-sm text-muted-foreground">Pick a stop to order for it.</p>
 
-      <ul className="mt-4 divide-y divide-border overflow-hidden rounded-2xl bg-surface md:grid md:grid-cols-2 md:gap-3 md:divide-y-0 md:overflow-visible md:rounded-none md:bg-transparent">
+      <ul className="boxed mt-4 divide-y-2 divide-ink overflow-hidden rounded-2xl bg-surface md:grid md:grid-cols-2 md:gap-4 md:divide-y-0 md:overflow-visible md:rounded-none md:border-0 md:bg-transparent md:shadow-none">
         {services.map((service) => {
           const location = locations[service.locationId];
           const { weekday, day } = formatDayParts(service.startsAt, tz);
@@ -36,27 +36,27 @@ export function UpcomingServices({ truck, services, locations, selectedId, now }
           else availability = "Ordering closed";
 
           return (
-            <li key={service.id} className="md:overflow-hidden md:rounded-2xl md:bg-surface">
+            <li key={service.id} className="md:boxed md:overflow-hidden md:rounded-2xl md:bg-surface">
               <Link
                 href={`/${truck.slug}?service=${service.id}`}
                 scroll={false}
                 aria-current={selected ? "true" : undefined}
                 className={cn(
                   "relative flex items-center gap-4 px-4 py-3.5 outline-none focus-visible:bg-muted",
-                  selected && "bg-brand/[0.06]"
+                  selected && "bg-brand/10"
                 )}
               >
-                {selected && <span aria-hidden className="absolute inset-y-0 left-0 w-1 bg-brand" />}
+                {selected && <span aria-hidden className="absolute inset-y-0 left-0 w-1.5 bg-brand" />}
                 <div className="w-10 shrink-0 text-center">
-                  <p className="text-xs font-medium text-muted-foreground">{weekday}</p>
-                  <p className="font-display text-[1.75rem] leading-none font-bold tabular-nums">{day}</p>
+                  <p className="text-xs font-bold text-ink/80 uppercase">{weekday}</p>
+                  <p className="font-street text-[1.75rem] leading-none font-extrabold tabular-nums">{day}</p>
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate font-semibold">{location.name}</p>
-                  <p className="text-sm text-muted-foreground tabular-nums">
+                  <p className="truncate font-bold">{location.name}</p>
+                  <p className="text-sm text-ink/75 tabular-nums">
                     {formatTimeRange(service.startsAt, service.endsAt, tz)}
                   </p>
-                  <p className={cn("mt-0.5 text-sm", ordering === "open" ? "font-medium text-brand" : "text-muted-foreground")}>
+                  <p className={cn("mt-0.5 text-sm", ordering === "open" ? "font-bold text-brand" : "text-ink/75")}>
                     {availability}
                   </p>
                 </div>

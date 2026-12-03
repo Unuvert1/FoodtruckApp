@@ -28,7 +28,7 @@ export default function PricingPage() {
 
       <main className="mx-auto max-w-6xl px-5">
         <section className="pt-10 pb-12 sm:pt-16">
-          <h1 className="max-w-[16ch] font-display text-[clamp(2.75rem,9vw,5.5rem)] leading-[0.92] font-extrabold tracking-[-0.01em]">
+          <h1 className="max-w-[16ch] font-street text-[clamp(2.75rem,9vw,5.5rem)] leading-[0.92] font-extrabold tracking-[-0.01em]">
             You only pay when you sell.
           </h1>
           <p className="mt-6 max-w-[36rem] text-lg leading-relaxed text-muted-foreground">
@@ -40,11 +40,11 @@ export default function PricingPage() {
         {/* The one bold moment on this page: the number, not a grid of plans. */}
         <section aria-labelledby="rate-heading" className="overflow-hidden rounded-3xl bg-foreground text-background">
           <div className="grid gap-8 px-5 py-9 sm:grid-cols-[auto_1fr] sm:items-center sm:gap-12 sm:px-10 sm:py-12">
-            <p className="font-display text-[clamp(5rem,20vw,9rem)] leading-[0.82] font-extrabold tracking-[-0.03em] text-signal">
+            <p className="font-street text-[clamp(5rem,20vw,9rem)] leading-[0.82] font-extrabold tracking-[-0.03em] text-signal">
               2.5<span className="text-[0.45em] align-super">%</span>
             </p>
             <div>
-              <h2 id="rate-heading" className="font-display text-3xl leading-tight font-bold sm:text-4xl">
+              <h2 id="rate-heading" className="font-street text-3xl leading-tight font-bold sm:text-4xl">
                 of each online order
               </h2>
               <p className="mt-3 max-w-[30rem] leading-relaxed text-background/75">
@@ -71,7 +71,7 @@ export default function PricingPage() {
         </p>
 
         <section aria-labelledby="included-heading" className="pt-16">
-          <h2 id="included-heading" className="font-display text-3xl leading-tight font-bold sm:text-4xl">
+          <h2 id="included-heading" className="font-street text-3xl leading-tight font-bold sm:text-4xl">
             What you get for it
           </h2>
           <ul className="mt-6 divide-y divide-border border-y border-border">
@@ -85,7 +85,7 @@ export default function PricingPage() {
         </section>
 
         <section aria-labelledby="common-heading" className="pt-16">
-          <h2 id="common-heading" className="font-display text-3xl leading-tight font-bold sm:text-4xl">
+          <h2 id="common-heading" className="font-street text-3xl leading-tight font-bold sm:text-4xl">
             Asked often
           </h2>
           <dl className="mt-6 divide-y divide-border border-y border-border">
@@ -104,7 +104,7 @@ export default function PricingPage() {
         </section>
 
         <section className="pt-16 pb-4">
-          <h2 className="max-w-[18ch] font-display text-[clamp(2.25rem,6vw,3.75rem)] leading-[0.95] font-extrabold tracking-[-0.01em]">
+          <h2 className="max-w-[18ch] font-street text-[clamp(2.25rem,6vw,3.75rem)] leading-[0.95] font-extrabold tracking-[-0.01em]">
             Put your truck on the map this week.
           </h2>
           <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-3">

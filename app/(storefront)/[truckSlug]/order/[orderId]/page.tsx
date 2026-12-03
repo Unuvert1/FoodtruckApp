@@ -27,11 +27,11 @@ export default async function OrderPage({ params, searchParams }: Props) {
   if (!found) {
     return (
       <main className="mx-auto max-w-2xl px-4 py-16">
-        <h1 className="font-display text-4xl font-bold">We can&apos;t find that order</h1>
+        <h1 className="font-street text-4xl font-extrabold tracking-tight">We can&apos;t find that order</h1>
         <p className="mt-3 text-muted-foreground">
           Check the link, or ask at the window. They can look it up by your name.
         </p>
-        <Link href={`/${truck.slug}`} className="mt-6 inline-block font-semibold text-brand underline underline-offset-4">
+        <Link href={`/${truck.slug}`} className="mt-6 inline-block font-bold text-brand underline underline-offset-4">
           Back to {truck.name}
         </Link>
       </main>

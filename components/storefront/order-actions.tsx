@@ -14,7 +14,7 @@ type Props = {
 };
 
 const buttonClass =
-  "inline-flex h-11 items-center gap-2 rounded-xl bg-surface px-4 text-sm font-semibold ring-1 ring-border outline-none hover:ring-foreground/30 focus-visible:ring-2 focus-visible:ring-brand";
+  "boxed-sm press inline-flex h-11 items-center gap-2 rounded-xl bg-surface px-4 text-sm font-bold outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2";
 
 /** Keeps the pickup time from getting lost: copy the order link, or add it to a calendar. */
 export function OrderActions({ orderId, orderNumber, truckName, pickupAt, locationName, address }: Props) {

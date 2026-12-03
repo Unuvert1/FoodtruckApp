@@ -17,7 +17,7 @@ export default function BlogPage() {
 
       <main className="mx-auto max-w-6xl px-5">
         <section className="pt-10 pb-10 sm:pt-16">
-          <h1 className="max-w-[14ch] font-display text-[clamp(2.75rem,9vw,5.5rem)] leading-[0.92] font-extrabold tracking-[-0.01em]">
+          <h1 className="max-w-[14ch] font-street text-[clamp(2.75rem,9vw,5.5rem)] leading-[0.92] font-extrabold tracking-[-0.01em]">
             Notes from building it.
           </h1>
           <p className="mt-6 max-w-[34rem] text-lg leading-relaxed text-muted-foreground">
@@ -33,7 +33,7 @@ export default function BlogPage() {
                 className="grid gap-2 py-7 outline-none focus-visible:bg-muted/70 sm:grid-cols-[1fr_1.5fr] sm:gap-10"
               >
                 <div>
-                  <h2 className="font-display text-[1.75rem] leading-[1.05] font-bold tracking-[-0.01em] sm:text-[2rem]">
+                  <h2 className="font-street text-[1.75rem] leading-[1.05] font-bold tracking-[-0.01em] sm:text-[2rem]">
                     {post.title}
                   </h2>
                   <p className="mt-2 text-sm text-muted-foreground">
