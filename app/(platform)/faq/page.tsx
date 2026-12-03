@@ -91,7 +91,7 @@ export default function FaqPage() {
 
       <main className="mx-auto max-w-6xl px-5">
         <section className="pt-10 pb-10 sm:pt-16">
-          <h1 className="max-w-[12ch] font-display text-[clamp(2.75rem,9vw,5.5rem)] leading-[0.92] font-extrabold tracking-[-0.01em]">
+          <h1 className="max-w-[12ch] font-street text-[clamp(2.75rem,9vw,5.5rem)] leading-[0.92] font-extrabold tracking-[-0.01em]">
             Questions, answered.
           </h1>
           <p className="mt-6 max-w-[34rem] text-lg leading-relaxed text-muted-foreground">
@@ -107,7 +107,7 @@ export default function FaqPage() {
           <section key={group.heading} aria-labelledby={`${group.heading.replace(/\s+/g, "-").toLowerCase()}-heading`} className="pt-10">
             <h2
               id={`${group.heading.replace(/\s+/g, "-").toLowerCase()}-heading`}
-              className="font-display text-3xl leading-tight font-bold sm:text-4xl"
+              className="font-street text-3xl leading-tight font-bold sm:text-4xl"
             >
               {group.heading}
             </h2>
@@ -131,7 +131,7 @@ export default function FaqPage() {
         ))}
 
         <section className="pt-16 pb-4">
-          <h2 className="max-w-[18ch] font-display text-[clamp(2.25rem,6vw,3.75rem)] leading-[0.95] font-extrabold tracking-[-0.01em]">
+          <h2 className="max-w-[18ch] font-street text-[clamp(2.25rem,6vw,3.75rem)] leading-[0.95] font-extrabold tracking-[-0.01em]">
             Still deciding? Try it on one stop.
           </h2>
           <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-3">

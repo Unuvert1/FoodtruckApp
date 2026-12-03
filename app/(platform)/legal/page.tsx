@@ -21,7 +21,7 @@ export default function LegalPage() {
 
       <main className="mx-auto max-w-6xl px-5">
         <section className="pt-10 pb-8 sm:pt-16">
-          <h1 className="max-w-[16ch] font-display text-[clamp(2.5rem,8vw,4.75rem)] leading-[0.94] font-extrabold tracking-[-0.01em]">
+          <h1 className="max-w-[16ch] font-street text-[clamp(2.5rem,8vw,4.75rem)] leading-[0.94] font-extrabold tracking-[-0.01em]">
             Terms and privacy
           </h1>
         </section>
@@ -36,7 +36,7 @@ export default function LegalPage() {
             What we can tell you honestly is what the software does with data, because we wrote all of it.
           </p>
 
-          <h2 className="mt-10 font-display text-[1.75rem] leading-tight font-bold sm:text-[2rem]">What it stores</h2>
+          <h2 className="mt-10 font-street text-[1.75rem] leading-tight font-bold sm:text-[2rem]">What it stores</h2>
           <dl className="mt-5 divide-y divide-border border-y border-border">
             {STORED.map(([title, body]) => (
               <div key={title} className="grid gap-1 py-4">
@@ -46,7 +46,7 @@ export default function LegalPage() {
             ))}
           </dl>
 
-          <h2 className="mt-10 font-display text-[1.75rem] leading-tight font-bold sm:text-[2rem]">
+          <h2 className="mt-10 font-street text-[1.75rem] leading-tight font-bold sm:text-[2rem]">
             What it doesn&apos;t do
           </h2>
           <p className="mt-5 text-[1.0625rem] leading-[1.7]">
@@ -55,7 +55,7 @@ export default function LegalPage() {
             truck you are signed in to.
           </p>
 
-          <h2 className="mt-10 font-display text-[1.75rem] leading-tight font-bold sm:text-[2rem]">
+          <h2 className="mt-10 font-street text-[1.75rem] leading-tight font-bold sm:text-[2rem]">
             Before you use it for real
           </h2>
           <p className="mt-5 text-[1.0625rem] leading-[1.7]">

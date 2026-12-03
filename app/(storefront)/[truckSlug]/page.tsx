@@ -34,7 +34,7 @@ export default async function StorefrontPage({ params, searchParams }: Props) {
   if (!selected) {
     return (
       <main className="mx-auto max-w-2xl px-4 py-16">
-        <h1 className="font-display text-4xl font-bold">{truck.name}</h1>
+        <h1 className="font-street text-4xl font-bold">{truck.name}</h1>
         <p className="mt-3 text-muted-foreground">
           No upcoming stops are scheduled yet. Check back soon to see where the truck will be next.
         </p>

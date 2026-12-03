@@ -85,7 +85,7 @@ function ItemSheetBody({
         <ItemPhoto src={item.imageUrl} alt="" className="aspect-[16/9] w-full" />
 
         <div className="px-5 pt-5">
-          <SheetTitle className="pr-8 font-display text-[1.875rem] leading-[1.05] font-bold">{item.name}</SheetTitle>
+          <SheetTitle className="pr-8 font-street text-[1.875rem] leading-[1.05] font-bold">{item.name}</SheetTitle>
           {item.description && (
             <SheetDescription className="mt-2 text-[0.9375rem] leading-relaxed">{item.description}</SheetDescription>
           )}
@@ -177,7 +177,7 @@ function ModifierGroupField({
   return (
     <fieldset className="mt-7">
       <legend className="flex w-full items-baseline justify-between gap-4">
-        <span className="font-display text-xl font-semibold">{group.name}</span>
+        <span className="font-street text-xl font-semibold">{group.name}</span>
         <span className="text-sm text-muted-foreground">{requirementText(group)}</span>
       </legend>
 

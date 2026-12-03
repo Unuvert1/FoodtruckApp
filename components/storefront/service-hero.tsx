@@ -26,17 +26,19 @@ export function ServiceHero({ truck, service, location, firstSlot, now }: Props)
       className="awning-edge bg-brand pb-12 text-brand-foreground"
     >
       <header className="mx-auto flex max-w-2xl md:max-w-3xl lg:max-w-4xl items-center justify-between px-4 pt-4">
-        <p className="font-display text-xl font-bold tracking-wide">{truck.name}</p>
+        <p className="boxed-sm rounded-lg bg-brand-foreground px-3 py-1.5 font-street text-lg font-extrabold tracking-tight text-brand">
+          {truck.name}
+        </p>
       </header>
 
       <div className="mx-auto max-w-2xl md:max-w-3xl lg:max-w-4xl px-4 pt-10">
-        <p className="flex items-center gap-2.5 text-base font-medium">
+        <p className="flex items-center gap-2.5 text-base font-bold">
           <span>{formatDayLabel(service.startsAt, tz, now)}</span>
           {live && (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-foreground/15 px-2.5 py-0.5 text-sm">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-foreground px-3 py-0.5 text-sm font-bold text-brand">
               <span className="relative flex size-2">
-                <span className="absolute inline-flex size-full rounded-full bg-brand-foreground opacity-75 motion-safe:animate-ping" />
-                <span className="relative inline-flex size-2 rounded-full bg-brand-foreground" />
+                <span className="absolute inline-flex size-full rounded-full bg-brand opacity-75 motion-safe:animate-ping" />
+                <span className="relative inline-flex size-2 rounded-full bg-brand" />
               </span>
               Open now
             </span>
@@ -45,12 +47,12 @@ export function ServiceHero({ truck, service, location, firstSlot, now }: Props)
 
         <h1
           id="hero-location"
-          className="mt-3 font-display text-[clamp(3.25rem,15vw,6.5rem)] leading-[0.86] font-extrabold tracking-[-0.01em] text-balance uppercase"
+          className="mt-3 font-street text-[clamp(3rem,14vw,6rem)] leading-[0.9] font-extrabold tracking-[-0.03em] text-balance"
         >
           {location.name}
         </h1>
 
-        <p className="mt-4 font-display text-[1.875rem] leading-none font-semibold tabular-nums">
+        <p className="mt-4 inline-block rounded-lg border-2 border-brand-foreground px-3 py-1.5 font-street text-[1.625rem] leading-none font-bold tabular-nums">
           {formatTimeRange(service.startsAt, service.endsAt, tz)}
         </p>
 
@@ -83,7 +85,7 @@ export function ServiceHero({ truck, service, location, firstSlot, now }: Props)
               </p>
               <a
                 href="#menu"
-                className="mt-4 inline-flex h-12 w-full items-center justify-center rounded-xl bg-brand-foreground px-6 text-base font-semibold text-brand transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-foreground sm:w-auto"
+                className="boxed press mt-4 inline-flex h-13 w-full items-center justify-center rounded-xl bg-brand-foreground px-7 text-base font-extrabold text-brand focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-foreground sm:w-auto"
               >
                 Start your order
               </a>

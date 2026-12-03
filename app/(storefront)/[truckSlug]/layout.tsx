@@ -29,7 +29,7 @@ export default async function TruckLayout({ children, params }: Props) {
           "--brand-foreground": truck.branding.colorForeground,
         } as React.CSSProperties
       }
-      className="min-h-dvh bg-background"
+      className="street min-h-dvh bg-background text-foreground"
     >
       {children}
     </div>

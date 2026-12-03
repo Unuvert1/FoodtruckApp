@@ -40,7 +40,7 @@ export default async function PostPage({ params }: Props) {
               </span>
               {post.readingMinutes} min read
             </p>
-            <h1 className="mt-3 max-w-[18ch] font-display text-[clamp(2.5rem,8vw,4.75rem)] leading-[0.94] font-extrabold tracking-[-0.01em]">
+            <h1 className="mt-3 max-w-[18ch] font-street text-[clamp(2.5rem,8vw,4.75rem)] leading-[0.94] font-extrabold tracking-[-0.01em]">
               {post.title}
             </h1>
             <p className="mt-5 max-w-[38rem] text-lg leading-relaxed text-muted-foreground">{post.excerpt}</p>
@@ -50,7 +50,7 @@ export default async function PostPage({ params }: Props) {
           <div className="max-w-[38rem] border-t border-border pt-8 pb-4">
             {post.body.map((block, i) =>
               block.type === "h2" ? (
-                <h2 key={i} className="mt-10 font-display text-[1.75rem] leading-tight font-bold first:mt-0 sm:text-[2rem]">
+                <h2 key={i} className="mt-10 font-street text-[1.75rem] leading-tight font-bold first:mt-0 sm:text-[2rem]">
                   {block.text}
                 </h2>
               ) : block.type === "list" ? (
@@ -71,14 +71,14 @@ export default async function PostPage({ params }: Props) {
         </article>
 
         <section aria-labelledby="more-heading" className="pt-14">
-          <h2 id="more-heading" className="font-display text-2xl font-bold">
+          <h2 id="more-heading" className="font-street text-2xl font-bold">
             Read next
           </h2>
           <ul className="mt-3 divide-y divide-border border-y border-border">
             {others.map((other) => (
               <li key={other.slug}>
                 <Link href={`/blog/${other.slug}`} className="block py-4 outline-none focus-visible:bg-muted/70">
-                  <span className="font-display text-xl leading-tight font-bold">{other.title}</span>
+                  <span className="font-street text-xl leading-tight font-bold">{other.title}</span>
                   <span className="mt-1 block max-w-[38rem] text-sm leading-relaxed text-muted-foreground">
                     {other.excerpt}
                   </span>

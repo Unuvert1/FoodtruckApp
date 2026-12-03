@@ -47,11 +47,11 @@ export function OrderStatus({ truck, order, location, refresh }: Props) {
       <p role="status" className="sr-only">
         {cancelled ? "Order cancelled." : current >= 0 ? `Order status: ${STEPS[current].label}.` : ""}
       </p>
-      <section className="bg-brand px-4 pt-8 pb-8 text-brand-foreground sm:rounded-b-3xl">
-        <p className="font-display text-xl font-bold tracking-wide">{truck.name}</p>
+      <section className="border-b-2 border-ink bg-brand px-4 pt-8 pb-8 text-brand-foreground sm:rounded-b-3xl sm:border-x-2">
+        <p className="boxed-sm inline-block rounded-lg bg-brand-foreground px-3 py-1.5 font-street text-lg font-extrabold tracking-tight text-brand">{truck.name}</p>
         <p className="mt-8 text-base font-medium">{headline}</p>
         <p className="mt-1 text-[0.9375rem] opacity-90">Your order number is</p>
-        <h1 className="font-display text-[clamp(6rem,34vw,10rem)] leading-[0.85] font-extrabold tabular-nums">
+        <h1 className="font-street text-[clamp(6rem,34vw,10rem)] leading-[0.85] font-extrabold tabular-nums">
           {order.orderNumber}
         </h1>
         <p className="mt-3 text-[0.9375rem] opacity-90">Show this number at the pickup window.</p>
@@ -62,11 +62,11 @@ export function OrderStatus({ truck, order, location, refresh }: Props) {
       <div className="md:grid md:grid-cols-2 md:items-start md:gap-x-4">
         <div>
           <section className="px-4 pt-8">
-            <h2 className="font-display text-[1.5rem] leading-tight font-bold">Pickup</h2>
-            <div className="mt-3 rounded-2xl bg-surface p-4">
+            <h2 className="font-street text-[1.5rem] leading-tight font-extrabold tracking-tight">Pickup</h2>
+            <div className="mt-3 boxed rounded-2xl bg-surface p-4">
               {/* Always set here: a counter sale has no customer status page. */}
               {order.pickupAt && (
-                <p className="font-display text-[1.75rem] leading-none font-bold tabular-nums">
+                <p className="font-street text-[1.75rem] leading-none font-bold tabular-nums">
                   {formatDayLabel(order.pickupAt, tz)}, {formatTime(order.pickupAt, tz)}
                 </p>
               )}
@@ -100,14 +100,14 @@ export function OrderStatus({ truck, order, location, refresh }: Props) {
           </section>
 
           <section className="px-4 pt-8">
-            <h2 className="font-display text-[1.5rem] leading-tight font-bold">Status</h2>
+            <h2 className="font-street text-[1.5rem] leading-tight font-extrabold tracking-tight">Status</h2>
             {refresh && <RefreshStatus renderedAt={refresh.renderedAt} seconds={refresh.seconds} />}
             {cancelled ? (
-              <p className="mt-3 rounded-2xl bg-surface p-4">
+              <p className="mt-3 boxed rounded-2xl bg-surface p-4">
                 This order was cancelled. If you were charged, you&apos;ll be refunded. Questions? Ask at the window.
               </p>
             ) : (
-              <ol className="mt-3 rounded-2xl bg-surface p-4">
+              <ol className="mt-3 boxed rounded-2xl bg-surface p-4">
                 {STEPS.map((step, i) => {
                   const done = i <= current;
                   return (
@@ -149,8 +149,8 @@ export function OrderStatus({ truck, order, location, refresh }: Props) {
         </div>
         <div>
           <section className="px-4 pt-8">
-            <h2 className="font-display text-[1.5rem] leading-tight font-bold">Receipt</h2>
-            <div className="mt-3 rounded-2xl bg-surface p-4 text-[0.9375rem]">
+            <h2 className="font-street text-[1.5rem] leading-tight font-extrabold tracking-tight">Receipt</h2>
+            <div className="mt-3 boxed rounded-2xl bg-surface p-4 text-[0.9375rem]">
               <ul className="divide-y divide-border">
                 {order.lines.map((line) => (
                   <li key={line.id} className="flex justify-between gap-4 py-2.5 first:pt-0">
@@ -182,7 +182,7 @@ export function OrderStatus({ truck, order, location, refresh }: Props) {
       </div>
 
       <p className="px-4 pt-8">
-        <Link href={`/${truck.slug}`} className="font-semibold text-brand underline underline-offset-4">
+        <Link href={`/${truck.slug}`} className="font-bold text-brand underline underline-offset-4">
           Back to {truck.name}
         </Link>
       </p>

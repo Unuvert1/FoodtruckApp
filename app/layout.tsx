@@ -1,9 +1,17 @@
 import type { Metadata, Viewport } from "next";
-import { Big_Shoulders, Figtree } from "next/font/google";
+import { Big_Shoulders, Bricolage_Grotesque, Figtree } from "next/font/google";
 import "./globals.css";
 
 const display = Big_Shoulders({
   variable: "--font-display",
+  subsets: ["latin"],
+  axes: ["opsz"],
+});
+
+// The customer-facing headline face (home page, storefront, checkout). The
+// vendor dashboard keeps Big Shoulders; see the .street scope in globals.css.
+const street = Bricolage_Grotesque({
+  variable: "--font-street",
   subsets: ["latin"],
   axes: ["opsz"],
 });
@@ -29,7 +37,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${display.variable} ${body.variable}`}>
+    <html lang="en" className={`${display.variable} ${street.variable} ${body.variable}`}>
       <body className="antialiased">{children}</body>
     </html>
   );

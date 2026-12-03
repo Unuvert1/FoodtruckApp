@@ -21,16 +21,16 @@ export function YourOrderCard({ truckSlug }: { truckSlug: string }) {
   if (!order) return null;
 
   return (
-    <aside aria-label="Your order" className="border-b border-border bg-surface">
+    <aside aria-label="Your order" className="border-b-2 border-ink bg-signal text-signal-foreground">
       <div className="mx-auto flex max-w-2xl items-center md:max-w-3xl lg:max-w-4xl">
         <Link
           href={`/${truckSlug}/order/${order.orderId}`}
-          className="flex min-h-12 flex-1 items-center gap-2 px-4 py-2 outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-inset"
+          className="flex min-h-12 flex-1 items-center gap-2 px-4 py-2 outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-inset"
         >
-          <span className="font-semibold">
+          <span className="font-bold">
             Your order <span className="tabular-nums">{order.orderNumber}</span>
           </span>
-          <span className="ml-auto flex items-center gap-0.5 text-sm font-semibold text-brand">
+          <span className="ml-auto flex items-center gap-0.5 text-sm font-extrabold underline underline-offset-4">
             View status
             <ChevronRight aria-hidden className="size-4" />
           </span>
@@ -42,7 +42,7 @@ export function YourOrderCard({ truckSlug }: { truckSlug: string }) {
             clearRecentOrder(browserStorage(), truckSlug, order.orderId);
             setOrder(null);
           }}
-          className="flex size-12 shrink-0 items-center justify-center text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-inset"
+          className="flex size-12 shrink-0 items-center justify-center text-signal-foreground outline-none hover:bg-ink/10 focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-inset"
         >
           <X aria-hidden className="size-4" />
         </button>

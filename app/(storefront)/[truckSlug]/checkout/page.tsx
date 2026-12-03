@@ -27,11 +27,11 @@ export default async function CheckoutPage({ params, searchParams }: Props) {
   if (!found || !menu || orderingWindow(found.service, now) !== "open") {
     return (
       <main className="mx-auto max-w-2xl px-4 py-16">
-        <h1 className="font-display text-4xl font-bold">Ordering isn&apos;t open for this stop</h1>
+        <h1 className="font-street text-4xl font-extrabold tracking-tight">Ordering isn&apos;t open for this stop</h1>
         <p className="mt-3 text-muted-foreground">
           It may have closed, or the link is out of date. Pick another stop to order from.
         </p>
-        <Link href={`/${truck.slug}`} className="mt-6 inline-block font-semibold text-brand underline underline-offset-4">
+        <Link href={`/${truck.slug}`} className="mt-6 inline-block font-bold text-brand underline underline-offset-4">
           See upcoming stops
         </Link>
       </main>

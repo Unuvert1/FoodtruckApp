@@ -36,7 +36,7 @@ function AccountLink({ className }: { className?: string }) {
 
 export function SiteHeader() {
   return (
-    <header className="sticky top-0 z-40 border-b border-border/70 bg-background/85 backdrop-blur-md">
+    <header className="sticky top-0 z-40 border-b-2 border-ink bg-surface">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-3.5">
       <Wordmark />
 
@@ -49,7 +49,7 @@ export function SiteHeader() {
         <AccountLink className={`${navLink} ml-1`} />
         <Link
           href="/sign-up"
-          className="ml-2 inline-flex h-10 items-center rounded-full bg-foreground px-4.5 text-sm font-semibold text-background outline-none hover:bg-foreground/90 focus-visible:ring-4 focus-visible:ring-foreground/25"
+          className="boxed-sm press ml-2 inline-flex h-11 items-center rounded-xl bg-brand px-4.5 text-sm font-bold text-brand-foreground outline-none focus-visible:ring-4 focus-visible:ring-ink/30"
         >
           Set up your truck
         </Link>
@@ -57,13 +57,13 @@ export function SiteHeader() {
 
       {/* Phone: a disclosure, so the menu needs no JavaScript to open. */}
       <details className="relative sm:hidden [&[open]_.menu-closed]:hidden [&:not([open])_.menu-open]:hidden">
-        <summary className="flex h-11 cursor-pointer list-none items-center rounded-lg px-3 text-sm font-semibold outline-none select-none focus-visible:ring-2 focus-visible:ring-foreground/40">
+        <summary className="boxed-sm flex h-11 cursor-pointer list-none items-center rounded-xl bg-surface px-4 text-sm font-bold outline-none select-none focus-visible:ring-2 focus-visible:ring-foreground/40">
           <span className="menu-closed">Menu</span>
           <span className="menu-open">Close</span>
         </summary>
-        <div className="absolute right-0 z-50 mt-1 w-52 overflow-hidden rounded-2xl border border-border bg-popover py-1 shadow-sm">
+        <div className="boxed absolute right-0 z-50 mt-2 w-56 overflow-hidden rounded-2xl bg-popover py-1">
           {LINKS.map((link) => (
-            <Link key={link.href} href={link.href} className="block px-4 py-3 text-[0.9375rem] font-medium hover:bg-muted">
+            <Link key={link.href} href={link.href} className="block px-4 py-3 text-[0.9375rem] font-medium hover:bg-signal/50">
               {link.label}
             </Link>
           ))}
@@ -81,4 +81,4 @@ export function SiteHeader() {
 }
 
 const navLink =
-  "rounded-lg px-3 py-2 text-sm font-semibold outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-foreground/40";
+  "rounded-lg px-3 py-2.5 text-sm font-bold outline-none hover:bg-signal/60 focus-visible:ring-2 focus-visible:ring-ink";
