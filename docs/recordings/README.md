@@ -6,6 +6,7 @@ what a sprint actually produced without cloning and running anything.
 | Sprint | File | Recorded by |
 |---|---|---|
 | Sprint 5 | [Sprint5-Unubileg-Recording.mp4](Sprint5-Unubileg-Recording.mp4) | Unubileg |
+| Sprint 5 | [Sprint5-Jovanni-Recording.mp4](Sprint5-Jovanni-Recording.mp4) | Jovanni |
 | Sprint 4 | [Sprint4-Unubileg-Recording.mp4](Sprint4-Unubileg-Recording.mp4) | Unubileg |
 | Sprint 4 | [Sprint4-Jovanni-Recording.mp4](Sprint4-Jovanni-Recording.mp4) | Jovanni |
 | Sprint 3 | [Sprint3-Unubileg-Recording.mp4](Sprint3-Unubileg-Recording.mp4) | Unubileg |
@@ -31,6 +32,17 @@ both.
 
 Recorded against the production database after it was re-seeded, so the orders
 are the demo data rather than the test rows earlier sprints left behind.
+
+### Sprint 5, customer side (Jovanni)
+
+A one-minute, silent walkthrough on the live Vercel site (foodtruck-app-one.vercel.app)
+of the redesigned customer pages: the new home page with its "Today's stops" sign, the
+pricing and FAQ pages, and a truck page with its upcoming stops and menu cards. It then
+runs Lighthouse (accessibility, mobile) on the live truck page and the pricing page; the
+pricing page scores 100.
+
+Checkout and the order page are not in this recording. They were tested on the live
+site separately (Jira FPS-84). The recording has no audio.
 
 ## Sprint 4
 
