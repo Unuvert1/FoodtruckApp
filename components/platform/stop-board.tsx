@@ -37,7 +37,7 @@ export function StopBoard() {
 
                 <span
                   className={`shrink-0 text-right text-[0.8125rem] font-bold sm:text-sm ${
-                    stop.live ? "text-signal" : "text-brand-foreground/80"
+                    stop.live ? "text-brand-foreground" : "text-brand-foreground/80"
                   }`}
                 >
                   {stop.live && (
