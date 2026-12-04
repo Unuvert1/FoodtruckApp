@@ -13,6 +13,8 @@
 |---|---|---|---|---|---|
 | 23 | Redesign customer pages: street-food look (FPS-79 to FPS-82) | https://github.com/Unuvert1/FoodtruckApp/pull/23 | Jmaya100 | Not checked | 2026-12-02 (9:14 pm CST) |
 | 24 | Let place names wrap on the home page stop sign instead of cutting off | https://github.com/Unuvert1/FoodtruckApp/pull/24 | Jmaya100 | Not checked | 2026-12-02 (9:49 pm CST) |
+| 25 | Fix low-contrast 'Taking orders' label on the home page stop sign (Lighthouse) | https://github.com/Unuvert1/FoodtruckApp/pull/25 | Jmaya100 | Not checked | 2026-12-03 (11:07 pm CST) |
+| 26 | Docs/sprint5 jovanni: Sprint 5 reports, recordings README row and the Sprint 5 recording | https://github.com/Unuvert1/FoodtruckApp/pull/26 | Jmaya100 | None recorded on GitHub (merged by Unuvert1, no review comments) | 2026-12-03 (11:07 pm CST) |
 
 **PR contents**
 
@@ -23,23 +25,23 @@
   - **FPS-82 (checkout and order status):** restyled the checkout form (items, pickup-time and tip tiles, details, totals, the fixed Place order bar) and the order status page (header with the order number, tracker, receipt, ready alert).
   - Class names and styles only. No change to the cart, pricing, server actions, order creation or the Stripe flow. No test files changed; type-check, lint and all 228 tests pass, and the Vercel build succeeded.
 - **#24** — The "Today's stops" sign on the home page cut long place names off with an ellipsis. The name now wraps onto a second line (1 file, +1 / −1 line). Tracked under FPS-80.
+- **#25** — A contrast fix for the home page (1 file, +1 / −1 line, `components/platform/stop-board.tsx`). Lighthouse scored the home page 95 for accessibility because the yellow "Taking orders" label on the green sign had about 4.2:1 contrast. The label is now white. After the deploy the home page was re-run: 100. Tracked under FPS-83.
+- **#26** — Documentation: the two Sprint 5 reports in `docs/reports/sprint-5/`, my Sprint 5 recording (`docs/recordings/Sprint5-Jovanni-Recording.mp4`, 57 seconds, silent, 48 MB) and its row and description in the recordings README (4 files, +316 lines, not counting the video). Tracked under FPS-88 and FPS-89.
 
-Both pull requests were built with AI assistance (the commits carry a co-author line for Claude).
+All four pull requests were built with AI assistance (the commits carry a co-author line for Claude).
 
 ## Pending
 
-One more change is ready and not merged at the time of this report: **a contrast fix for the home page** on the branch `ui/a11y-contrast` (1 commit, `components/platform/stop-board.tsx`, +1 / −1 line). Lighthouse scored the home page 95 for accessibility because the yellow "Taking orders" label on the green sign has about 4.2:1 contrast. The fix changes the label to white. After it is merged and deployed, the home page needs to be re-run (expected 100).
-
-Also still to go into the repository: the two Sprint 5 reports (`docs/reports/sprint-5/`) and my Sprint 5 recording in `docs/recordings/`, with its row in the recordings README (only `Sprint5-Unubileg-Recording.mp4` is there so far).
+Nothing of mine is waiting to be merged. A final refresh of these two reports at sprint close, if any numbers change, would go in as one more small documentation pull request.
 
 ## Commit Activity
 
 | Metric | Value |
 |---|---|
-| Commits on `main` | 2 from me this sprint (PRs #23 and #24, both squash-merged) |
-| Files changed on `main` | 32 (31 in #23, 1 in #24) |
-| Lines added / removed | +285 / −192 |
-| Date range | Both merged on 2026-12-02 |
+| Commits on `main` | 4 from me this sprint (PRs #23, #24, #25 and #26, all squash-merged) |
+| Files changed on `main` | 37 (31 in #23, 1 in #24, 1 in #25, 4 in #26) |
+| Lines added / removed | +602 / −193 (not counting the video file) |
+| Date range | 2026-12-02 to 2026-12-03 |
 | Direct pushes to `main` | None. All of my work reached `main` through a pull request. |
 | Tests | 228 passing, unchanged (no test files touched) |
 
@@ -54,13 +56,12 @@ Other work this sprint that does not show up as a merged pull request:
 - Planned Sprint 5 with my teammate: set the goal, wrote the tickets with "done when" lists (FPS-79 to FPS-89), and shared the new look as a mockup (a link and an `.html` file) before building it.
 - Noticed that FPS-80 described a home page that Unubileg had already rebuilt in Sprint 4, and did it as a restyle instead of a second rebuild.
 - Checked the redesign on the live site after the merge: the home page, `/demo-truck`, an item with options, a sold-out item, checkout and the order page.
-- Ran Lighthouse (accessibility, mobile, live site): /pricing 100, /faq 100, /demo-truck 100, checkout 100, order status 100, home page 95 (the contrast issue above).
+- Ran Lighthouse (accessibility, mobile, live site): /pricing 100, /faq 100, /demo-truck 100, checkout 100, order status 100, home page 95 on the first run and 100 after the contrast fix (#25) was deployed.
 - Tested payments on the live site in Stripe test mode: the success card (order A02), a declined card and an expired card all behaved correctly, and the "not open yet" banner showed correctly on a stop whose orders open the next morning (FPS-84).
 - Updated the Jira tickets with what was built and what was checked, including which checks were not run.
 
 ## Not merged yet / not mine
 
-- The contrast fix on `ui/a11y-contrast` is not merged (see Pending).
 - Three live checks from FPS-84 were not run: following an order to "ready" on the vendor dashboard, the ready alert, and the stop note on the live checkout page. They need the vendor sign-in on the live site.
 - The item-options pop-up still has the old plain look; it uses shadcn's sheet and was left out of the redesign.
 - My teammate's pull requests are not counted here: #21 (the Service tab badge fix, merged Nov 24) and #22 (refunds through Stripe, Insights, CSV export, prep list and kitchen tickets, the activity log, security and bug fixes, and production readiness; 51 files, +2,768 / −91, merged Dec 1). He reports on them in his own GitHub report.

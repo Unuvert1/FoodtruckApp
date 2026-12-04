@@ -111,7 +111,7 @@ Chrome DevTools, mobile. Only the Accessibility score was recorded for this spri
 
 | Page | Accessibility | Notes |
 |---|---|---|
-| Home (/) | 95 | One failure: the yellow "Taking orders" label on the green sign has about 4.2:1 contrast. Fix prepared, not merged yet (see below) |
+| Home (/) | 100 | First run 95: the yellow "Taking orders" label on the green sign had about 4.2:1 contrast. Fixed in PR #25, re-run after it deployed: 100 |
 | Pricing (/pricing) | 100 | |
 | FAQ (/faq) | 100 | |
 | Storefront (/demo-truck) | 100 | |
@@ -119,9 +119,12 @@ Chrome DevTools, mobile. Only the Accessibility score was recorded for this spri
 | Order status | 100 | |
 
 Sprint 4 on the live site was 96 to 100 on the pages tested then (home 100, storefront 97,
-order status 96), so the storefront and order status pages are up and the home page
-is lower: it scored 100 in Sprint 4 and 95 now. The fix is a one-line change to a white label, on the branch `ui/a11y-contrast`.
-It is not on `main` yet, so the home page has not been re-run and still scores 95.
+order status 96), so the storefront and order status pages are up by 3 to 4 points and
+the home page is level at 100. All six pages now score 100, which meets the FPS-83 goal.
+
+The home page first scored 95 on Dec 3. The fix was a one-line change that turns the
+yellow label white. It was merged as PR #25 on Dec 3 and the home page was re-run after
+the deploy: 100.
 
 Other checks: type-check, ESLint and all 228 automated tests pass, and the Vercel build
 succeeded for PR #23. The app has no dark mode, so the dark mode part of FPS-83 does
@@ -165,19 +168,20 @@ a time.
 
 - **FPS-87 (Unubileg):** the final bug-fix pass on the vendor side and a last live test
   of the vendor flow.
-- **The home page contrast fix is not merged.** Until it is, the home page accessibility
-  score is 95, not 100, and FPS-83's goal of 100 on every page is met on five of six.
 - **Three live checks are not run** (dashboard "follow to ready", the ready alert and the
   stop note on live checkout), because they need the vendor sign-in on the live site.
-- **FPS-88 is closed in Jira**, but the Sprint 5 recording for Jovanni is not in
-  `docs/recordings` on `main` yet (only `Sprint5-Unubileg-Recording.mp4` is). It needs
-  to be added.
 - **The item-options pop-up** (the sheet that opens when you tap a dish) still has the
   old plain look. It is shadcn's sheet and was left out of the redesign.
 - **Clerk development keys.** The live site's browser console shows a Clerk
   development-keys warning. It is not a customer-facing problem but should be raised with
   Unubileg, who owns the Clerk account.
 - **Vercel access.** No change from Sprint 4. Jovanni cannot open the project.
+
+**Resolved this sprint**
+
+- **Home page contrast.** The 95 on the home page was fixed in PR #25 and re-run at 100.
+- **Jovanni's Sprint 5 recording** (`Sprint5-Jovanni-Recording.mp4`, 57 seconds, silent)
+  is in `docs/recordings` on `main`, added in PR #26 with these reports.
 
 **Scope changes**
 
